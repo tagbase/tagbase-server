@@ -29,13 +29,11 @@ PACKAGE_FILES = (
 )
 
 OPENAPI_FILES = (
-    ROOT / "openapi.yaml",
     ROOT / "tagbase_server" / "tagbase_server" / "openapi" / "openapi.yaml",
 )
 
 PREFIX_FILES = (
     ROOT / "tagbase_server" / "tagbase_server" / "api_prefix.py",
-    ROOT / "openapi.yaml",
     ROOT / "tagbase_server" / "tagbase_server" / "openapi" / "openapi.yaml",
     ROOT / "services" / "nginx" / "config" / "nginx.conf",
     ROOT / "services" / "nginx" / "config" / "nginx.test.conf",

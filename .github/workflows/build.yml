@@ -56,7 +56,7 @@ jobs:
             -v "${{ github.workspace }}:/data" \
             -w /data \
             ibmdevxsdk/openapi-validator:latest \
-            lint-openapi --ruleset /data/.spectral.yaml --warnings-limit 0 openapi.yaml
+            lint-openapi --ruleset /data/.spectral.yaml --warnings-limit 0 tagbase_server/tagbase_server/openapi/openapi.yaml
   sonarcloud:
     name: SonarCloud Analysis
     runs-on: ubuntu-latest
