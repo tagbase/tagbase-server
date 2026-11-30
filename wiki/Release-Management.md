@@ -21,7 +21,7 @@ That path is gone. There is no version-bump PR. [semantic-release](https://githu
 - Package/service version strings set to that tag (`v` prefix, same as today):
   - [`tagbase_server/pyproject.toml`](https://github.com/tagbase/tagbase-server/blob/main/tagbase_server/pyproject.toml)
   - [`tagbase_server/setup.py`](https://github.com/tagbase/tagbase-server/blob/main/tagbase_server/setup.py)
-  - OpenAPI `info.version` in root [`openapi.yaml`](https://github.com/tagbase/tagbase-server/blob/main/openapi.yaml) and [`tagbase_server/tagbase_server/openapi/openapi.yaml`](https://github.com/tagbase/tagbase-server/blob/main/tagbase_server/tagbase_server/openapi/openapi.yaml)
+  - OpenAPI `info.version` in [`tagbase_server/tagbase_server/openapi/openapi.yaml`](https://github.com/tagbase/tagbase-server/blob/main/tagbase_server/tagbase_server/openapi/openapi.yaml)
   - [`tagbase_server/tagbase_server/telemetry.py`](https://github.com/tagbase/tagbase-server/blob/main/tagbase_server/tagbase_server/telemetry.py) `SERVICE_VERSION`
 - After the GitHub Release is **published**, [`.github/workflows/publish-ghcr.yml`](https://github.com/tagbase/tagbase-server/blob/main/.github/workflows/publish-ghcr.yml) builds/pushes GHCR images and `docker compose publish` of [`docker-compose.publish.yml`](https://github.com/tagbase/tagbase-server/blob/main/docker-compose.publish.yml) as `ghcr.io/tagbase/tagbase-stack` (tags `vX.Y.Z`, `X.Y`, `X`, `latest`). It does **not** run on tag push: the release commit message includes `[skip ci]`, which suppresses `on.push.tags`. First package push is often **private**; set each GHCR package public and link it to `tagbase/tagbase-server` once. Do not republish `v0.16.0` (that tag has no GHCR images).
 

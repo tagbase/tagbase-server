@@ -44,7 +44,6 @@
       {
         "assets": [
           "CHANGELOG.md",
-          "openapi.yaml",
           "docker-compose.test.yml",
           ".github/workflows/build.yml",
           "services/nginx/config/nginx.conf",

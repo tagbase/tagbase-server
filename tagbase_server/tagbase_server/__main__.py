@@ -50,12 +50,12 @@ rf_handler = RotatingFileHandler(
 rf_handler.setFormatter(formatter)
 logger.addHandler(rf_handler)
 
+# The UI loads the spec Connexion serves at {base_path}/openapi.json, i.e. the
+# same document this process routes and validates against, so it cannot drift
+# from the running version or depend on GitHub being reachable.
 swagger_ui_options = SwaggerUIOptions(
     swagger_ui=True,
     swagger_ui_path="/ui",
-    swagger_ui_config={
-        "url": "https://raw.githubusercontent.com/tagbase/tagbase-server/main/openapi.yaml"
-    },
 )
 app = FlaskApp(
     __name__,
