@@ -8,7 +8,11 @@ Log lines stay in Loki and are read through Grafana.
 
 from __future__ import annotations
 
+import logging
 import os
+import re
+import shutil
+import time
 import uuid
 from datetime import datetime
 from typing import Any
@@ -17,9 +21,17 @@ from psycopg2.extras import Json, RealDictCursor
 
 from tagbase_server.utils.db_utils import connect
 
+logger = logging.getLogger(__name__)
+
 RESTART_ERROR = "restarted before ingest finished"
 MISSING_FILE_ERROR = "upload file missing after restart"
 DEFAULT_RETENTION_DAYS = 30
+DEFAULT_ORPHAN_HOURS = 24
+# Names the upload path writes into the staging directory. A file with none of
+# these names is never touched, so other files in the directory are safe.
+_STAGED_UPLOAD_PREFIX = "tagbase-upload-"
+_STAGED_ARCHIVE_PREFIX = "tagbase-archive-"
+_ISOLATED_UPLOAD = re.compile(r"^[0-9a-f]{32}-")
 STAGE_READING = "Reading the file"
 STAGE_WRITING = "Writing measurements"
 
@@ -191,6 +203,67 @@ def purge_expired_jobs(days: int | None = None) -> int:
             deleted = cur.rowcount
         conn.commit()
     return deleted
+
+
+def orphan_hours() -> float:
+    raw = os.environ.get("TAGBASE_STAGING_ORPHAN_HOURS", "")
+    try:
+        value = float(raw) if raw.strip() else DEFAULT_ORPHAN_HOURS
+    except ValueError:
+        return DEFAULT_ORPHAN_HOURS
+    return value if value > 0 else DEFAULT_ORPHAN_HOURS
+
+
+def referenced_source_paths() -> set[str]:
+    """Staged paths that a queued or running job still needs."""
+    with _connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT source_path FROM ingest_job WHERE status IN ('queued', 'running')"
+            )
+            rows = cur.fetchall()
+        conn.commit()
+    return {os.path.abspath(row[0]) for row in rows}
+
+
+def _is_staging_name(name: str) -> bool:
+    return name.startswith((_STAGED_UPLOAD_PREFIX, _STAGED_ARCHIVE_PREFIX)) or (
+        _ISOLATED_UPLOAD.match(name) is not None
+    )
+
+
+def sweep_orphans(
+    staging_dir: str,
+    referenced: set[str],
+    max_age_hours: float,
+    now: float | None = None,
+) -> list[str]:
+    """Delete old staged files and archive workspaces that no job references.
+
+    The age guard protects an upload that is still being written before its
+    row is inserted. Callers must pass a complete referenced set. If the
+    database cannot be read, the caller skips the sweep entirely.
+    """
+    cutoff = (time.time() if now is None else now) - max_age_hours * 3600
+    removed: list[str] = []
+    for name in os.listdir(staging_dir):
+        if not _is_staging_name(name):
+            continue
+        path = os.path.abspath(os.path.join(staging_dir, name))
+        if path in referenced:
+            continue
+        try:
+            if os.path.getmtime(path) > cutoff:
+                continue
+            if os.path.isdir(path) and not os.path.islink(path):
+                shutil.rmtree(path)
+            else:
+                os.remove(path)
+        except OSError:
+            logger.exception("Failed to remove orphaned staging entry %s", path)
+            continue
+        removed.append(path)
+    return removed
 
 
 def set_progress(job_id: str, *, files_total: int, files_done: int) -> None:

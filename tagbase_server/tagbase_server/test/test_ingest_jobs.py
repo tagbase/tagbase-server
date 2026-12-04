@@ -1,6 +1,7 @@
 # coding: utf-8
 
 import logging
+import os
 import threading
 import time
 from datetime import datetime, timezone
@@ -21,10 +22,12 @@ from tagbase_server.ingest_jobs import (
     STAGE_READING,
     STAGE_WRITING,
     finish_job,
+    orphan_hours,
     public_job,
     retention_days,
     set_stage,
     stale_failures,
+    sweep_orphans,
 )
 from tagbase_server.ingest_log import HEARTBEAT_TEXT, current_job_id, heartbeat_while
 from tagbase_server.ingest_worker import logger as worker_logger
@@ -61,6 +64,65 @@ def _job_row(**extra):
     }
     row.update(extra)
     return row
+
+
+def test_orphan_hours_reads_env_and_falls_back(monkeypatch):
+    monkeypatch.delenv("TAGBASE_STAGING_ORPHAN_HOURS", raising=False)
+    assert orphan_hours() == 24
+    monkeypatch.setenv("TAGBASE_STAGING_ORPHAN_HOURS", "2")
+    assert orphan_hours() == 2
+    monkeypatch.setenv("TAGBASE_STAGING_ORPHAN_HOURS", "not-a-number")
+    assert orphan_hours() == 24
+    monkeypatch.setenv("TAGBASE_STAGING_ORPHAN_HOURS", "0")
+    assert orphan_hours() == 24
+
+
+def test_sweep_orphans_removes_only_old_unreferenced_staging_entries(tmp_path):
+    now = 1_000_000.0
+    old = now - 25 * 3600
+
+    def make(name, mtime, directory=False):
+        path = tmp_path / name
+        if directory:
+            path.mkdir()
+            (path / "member.txt").write_text("x")
+        else:
+            path.write_text("x")
+        os.utime(path, (mtime, mtime))
+        return path
+
+    queued = make("tagbase-upload-queued", old)
+    young = make("tagbase-upload-young", now - 60)
+    orphan = make("tagbase-upload-orphan", old)
+    workspace = make("tagbase-archive-stale", old, directory=True)
+    isolated = make("a" * 32 + "-report.txt", old)
+    unrelated = make("keep-me.txt", old)
+
+    removed = sweep_orphans(str(tmp_path), {str(queued)}, 24, now=now)
+
+    assert sorted(removed) == sorted([str(orphan), str(workspace), str(isolated)])
+    assert queued.exists()
+    assert young.exists()
+    assert unrelated.exists()
+    assert not orphan.exists()
+    assert not workspace.exists()
+    assert not isolated.exists()
+
+
+def test_sweep_staging_skips_sweep_when_database_unreadable(monkeypatch):
+    from tagbase_server import ingest_worker
+
+    monkeypatch.setattr(
+        ingest_worker,
+        "referenced_source_paths",
+        MagicMock(side_effect=psycopg2.OperationalError("db down")),
+    )
+    sweep = MagicMock()
+    monkeypatch.setattr(ingest_worker, "sweep_orphans", sweep)
+
+    ingest_worker.sweep_staging()
+
+    sweep.assert_not_called()
 
 
 def test_stale_failures_marks_running_and_missing_queued_files():
