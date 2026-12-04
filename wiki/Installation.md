@@ -116,6 +116,14 @@ docker compose -f oci://ghcr.io/tagbase/tagbase-stack:vX.Y.Z -f compose.override
 
 API ingest does not need that override: [Ingestion and Access Patterns](https://github.com/tagbase/tagbase-server/wiki/Ingestion-and-Access-Patterns).
 
+### Staged uploads (ingest queue volume)
+
+Uploads accepted by `POST /ingest/jobs` are written to the named volume `ingest-staging`, mounted at `/var/lib/tagbase/staging` (set by `TAGBASE_STAGING_DIR`). Queued jobs survive `docker compose down` followed by `up -d`, because the volume is kept. `docker compose down -v` removes it, and any queued job then fails with "upload file missing after restart".
+
+Disk use: each upload can be up to 2 GiB (`TAGBASE_JOB_MAX_BYTES`). An archive also has an extracted workspace beside it, which is removed when the job finishes. Plan the volume for the largest queue you expect to hold.
+
+The worker removes a staged file when its job finishes. It also removes orphaned files that no queued or running job references and that are older than `TAGBASE_STAGING_ORPHAN_HOURS` (default 24). The sweep runs at startup and then hourly, only while the worker is idle.
+
 ### Trusted HTTPS (Let’s Encrypt)
 
 Only when the host has a **public DNS name** pointing at this machine and port **80** is reachable from the internet. There is no Let’s Encrypt “account signup”; `ACME_EMAIL` is an inbox you control (expiry mail). Details: [Security](https://github.com/tagbase/tagbase-server/wiki/Security).
