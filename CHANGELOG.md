@@ -1,3 +1,10 @@
+## [0.19.1](https://github.com/tagbase/tagbase-server/compare/v0.19.0...v0.19.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* keep tag_id advancing across compose restarts ([#502](https://github.com/tagbase/tagbase-server/issues/502)) ([21f6618](https://github.com/tagbase/tagbase-server/commit/21f66188ac5c27dba0b36735597050d2b0e37b9d))
+
 # [0.19.0](https://github.com/tagbase/tagbase-server/compare/v0.18.0...v0.19.0) (2026-11-24)
 
 
