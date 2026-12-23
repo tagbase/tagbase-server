@@ -1,5 +1,3 @@
-# coding: utf-8
-
 """Unit tests for RFC7807 problem+json helpers and Problem model."""
 
 from opentelemetry import trace

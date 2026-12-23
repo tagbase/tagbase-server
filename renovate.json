@@ -9,6 +9,18 @@
   "prConcurrentLimit": 5,
   "prHourlyLimit": 2,
   "labels": ["dependencies"],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Keep the local Super Linter image tag in step with the workflow action",
+      "managerFilePatterns": ["/^scripts/run-super-linter-pre-commit\\.sh$/"],
+      "matchStrings": [
+        "ghcr\\.io/super-linter/super-linter:(?<currentValue>v\\d+\\.\\d+\\.\\d+)"
+      ],
+      "depNameTemplate": "super-linter/super-linter",
+      "datasourceTemplate": "github-tags"
+    }
+  ],
   "packageRules": [
     {
       "description": "Drop the abandonmentThreshold inherited from config:best-practices (abandonments:recommended); release inactivity is not a signal we act on",
@@ -66,6 +78,16 @@
       "description": "Group and automerge low-risk GitHub Actions patch/digest updates",
       "matchManagers": ["github-actions"],
       "matchUpdateTypes": ["patch", "digest"],
+      "groupName": "github-actions",
+      "automerge": true,
+      "automergeType": "pr",
+      "platformAutomerge": true
+    },
+    {
+      "description": "Patch the local Super Linter image tag in the same PR as the workflow action",
+      "matchManagers": ["custom.regex"],
+      "matchPackageNames": ["super-linter/super-linter"],
+      "matchUpdateTypes": ["patch"],
       "groupName": "github-actions",
       "automerge": true,
       "automergeType": "pr",

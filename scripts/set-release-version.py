@@ -49,8 +49,7 @@ PREFIX_FILES = (
 
 def parse_version(raw: str) -> str:
     ver = raw.strip()
-    if ver.startswith("v"):
-        ver = ver[1:]
+    ver = ver.removeprefix("v")
     if not re.fullmatch(r"\d+\.\d+\.\d+", ver):
         raise SystemExit(f"version must be MAJOR.MINOR.PATCH, got: {raw!r}")
     return ver

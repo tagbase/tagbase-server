@@ -17,7 +17,7 @@ from tagbase_server.archives import (
     preflight,
 )
 from tagbase_server.ingest_jobs import IngestJobError, enqueue_job, fetch_job
-from tagbase_server.models.ingest200 import Ingest200  # noqa: E501
+from tagbase_server.models.ingest200 import Ingest200
 from tagbase_server.problem import (
     TYPE_HTTP,
     TagbaseClientError,
@@ -143,7 +143,7 @@ def _reject_sync_body(body) -> bytes:
     return payload
 
 
-def ingest_get(file, notes=None, type=None, type_=None, version=None):  # noqa: E501
+def ingest_get(file, notes=None, type=None, type_=None, version=None):
     """Get network accessible file and execute ingestion."""
 
     def _work():
@@ -170,9 +170,7 @@ def ingest_get(file, notes=None, type=None, type_=None, version=None):  # noqa: 
     return _ingest_with_telemetry("get", _work)
 
 
-def ingest_post(
-    filename, body, notes=None, type=None, type_=None, version=None
-):  # noqa: E501
+def ingest_post(filename, body, notes=None, type=None, type_=None, version=None):
     """Post a local file and perform a ingest operation."""
 
     def _work():
@@ -206,7 +204,8 @@ def _stage_job_body(body) -> str:
             type_=TYPE_HTTP,
             status=413,
         )
-    handle = tempfile.NamedTemporaryFile(
+    # Closed in the finally below; the file itself outlives this function.
+    handle = tempfile.NamedTemporaryFile(  # noqa: SIM115
         dir=TEMP_DIR,
         prefix="tagbase-upload-",
         delete=False,
@@ -229,9 +228,7 @@ def _isolate_upload(source_path):
     return unique
 
 
-def create_ingest_job(
-    filename, body, notes=None, type=None, type_=None, version=None
-):  # noqa: E501
+def create_ingest_job(filename, body, notes=None, type=None, type_=None, version=None):
     """Stream a large upload into the ingest queue and return 202."""
     started = time.perf_counter()
     outcome = "accepted"
@@ -269,7 +266,7 @@ def create_ingest_job(
         record_ingest_request(outcome, time.perf_counter() - started)
 
 
-def get_ingest_job(job_id):  # noqa: E501
+def get_ingest_job(job_id):
     """Return one ingest job."""
     try:
         job = fetch_job(job_id)

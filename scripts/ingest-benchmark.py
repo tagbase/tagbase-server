@@ -43,7 +43,7 @@ import sys
 import threading
 import time
 import zipfile
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import urlencode, urlsplit
 
@@ -269,6 +269,7 @@ class MemorySampler(threading.Thread):
                 ],
                 capture_output=True,
                 text=True,
+                check=False,
             ).stdout
             for line in out.splitlines():
                 cid, _, usage = line.partition("\t")
@@ -374,7 +375,7 @@ def ingest_files(
     containers = {s: stack.container(s) for s in ("tagbase_server", "postgis")}
     for name in names:
         path = extract(members[name], work_dir)
-        since = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        since = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
         sampler = MemorySampler(containers) if sample_memory else None
         if sampler:
             sampler.start()
@@ -519,8 +520,9 @@ def cmd_run(args, stack, gateway, data_dir):
         cwd=ROOT,
         capture_output=True,
         text=True,
+        check=False,
     ).stdout.strip()
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     out_dir = Path(args.out or data_dir / "results" / f"{stamp}-{sha}{args.label}")
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -544,6 +546,7 @@ def cmd_run(args, stack, gateway, data_dir):
         ["docker", "info", "--format", "{{.MemTotal}} {{.NCPU}}"],
         capture_output=True,
         text=True,
+        check=False,
     ).stdout.split()
     (out_dir / "settings.txt").write_text(
         f"git {sha}\ndocker_mem_gib {int(docker_mem[0]) / 2**30:.2f}\n"

@@ -51,24 +51,23 @@ def pull_resource(connection=None, key=None, param=None):
         index_col=False,
     )
 
-    with connection:
-        with connection.cursor() as cur:
-            buffer = StringIO()
-            df.to_csv(buffer, columns=col_names, header=False, index=False)
-            buffer.seek(0)
-            try:
-                tmp = "tmp_" + param
-                cur.execute(
-                    f"CREATE TEMP TABLE {tmp} (LIKE {param} INCLUDING DEFAULTS) ON COMMIT DROP;"
-                )
-                cur.copy_from(buffer, tmp, sep=",", null="NaN")
-                cur.execute(
-                    f"INSERT INTO {param} SELECT * FROM {tmp} ON CONFLICT DO NOTHING;"
-                )
-                # Explicit ids in the catalog do not move the sequence, so the
-                # next ingest insert would reuse variable_id 1.
-                if param == "observation_types":
-                    cur.execute("""
+    with connection, connection.cursor() as cur:
+        buffer = StringIO()
+        df.to_csv(buffer, columns=col_names, header=False, index=False)
+        buffer.seek(0)
+        try:
+            tmp = "tmp_" + param
+            cur.execute(
+                f"CREATE TEMP TABLE {tmp} (LIKE {param} INCLUDING DEFAULTS) ON COMMIT DROP;"
+            )
+            cur.copy_from(buffer, tmp, sep=",", null="NaN")
+            cur.execute(
+                f"INSERT INTO {param} SELECT * FROM {tmp} ON CONFLICT DO NOTHING;"
+            )
+            # Explicit ids in the catalog do not move the sequence, so the
+            # next ingest insert would reuse variable_id 1.
+            if param == "observation_types":
+                cur.execute("""
                         SELECT setval(
                             pg_get_serial_sequence(
                                 'public.observation_types', 'variable_id'
@@ -78,12 +77,13 @@ def pull_resource(connection=None, key=None, param=None):
                         )
                         FROM public.observation_types
                         """)
-                connection.commit()
-            except (Exception, psycopg2.DatabaseError) as error:
-                print("Error writing data to table:", param, error)
-                connection.rollback()
-                return 1
-            print("Successfully updated table:", param)
+            connection.commit()
+        # Any failure must roll back and report 1 so the caller can retry.
+        except Exception as error:  # noqa: BLE001
+            print("Error writing data to table:", param, error)
+            connection.rollback()
+            return 1
+        print("Successfully updated table:", param)
 
 
 def connect():

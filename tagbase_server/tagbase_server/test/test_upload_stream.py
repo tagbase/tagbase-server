@@ -1,7 +1,6 @@
-# coding: utf-8
-
 import asyncio
 import os
+from pathlib import Path
 
 from tagbase_server.api_prefix import API_PREFIX
 from tagbase_server.test.conftest import create_test_app
@@ -40,8 +39,7 @@ def _run(middleware, body, limit_env="8"):
         captured["body"] = message.get("body")
         captured["staged"] = staged_upload.get()
         if captured["staged"]:
-            with open(captured["staged"], "rb") as handle:
-                captured["file"] = handle.read()
+            captured["file"] = Path(captured["staged"]).read_bytes()
         await send(
             {
                 "type": "http.response.start",

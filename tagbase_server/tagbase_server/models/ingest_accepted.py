@@ -1,10 +1,5 @@
-# coding: utf-8
-
-from __future__ import absolute_import
-
-import re  # noqa: E501
-from datetime import date, datetime  # noqa: F401
-from typing import Dict, List  # noqa: F401
+import re
+from datetime import date, datetime
 
 from tagbase_server import util
 from tagbase_server.models.base_model_ import Model
@@ -16,7 +11,7 @@ class IngestAccepted(Model):
     Do not edit the class manually.
     """
 
-    def __init__(self, id=None, status=None):  # noqa: E501
+    def __init__(self, id=None, status=None):
         """IngestAccepted - a model defined in OpenAPI
 
         :param id: The id of this IngestAccepted.  # noqa: E501
@@ -63,22 +58,22 @@ class IngestAccepted(Model):
         :type id: str
         """
         if id is None:
-            raise ValueError("Invalid value for `id`, must not be `None`")  # noqa: E501
+            raise ValueError("Invalid value for `id`, must not be `None`")
         if id is not None and len(id) > 36:
             raise ValueError(
                 "Invalid value for `id`, length must be less than or equal to `36`"
-            )  # noqa: E501
+            )
         if id is not None and len(id) < 36:
             raise ValueError(
                 "Invalid value for `id`, length must be greater than or equal to `36`"
-            )  # noqa: E501
+            )
         if id is not None and not re.search(
             r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
             id,
-        ):  # noqa: E501
+        ):
             raise ValueError(
                 r"Invalid value for `id`, must be a follow pattern or equal to `/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/`"
-            )  # noqa: E501
+            )
 
         self._id = id
 
@@ -102,12 +97,10 @@ class IngestAccepted(Model):
         :param status: The status of this IngestAccepted.
         :type status: str
         """
-        allowed_values = ["queued"]  # noqa: E501
+        allowed_values = ["queued"]
         if status not in allowed_values:
             raise ValueError(
-                "Invalid value for `status` ({0}), must be one of {1}".format(
-                    status, allowed_values
-                )
+                f"Invalid value for `status` ({status}), must be one of {allowed_values}"
             )
 
         self._status = status

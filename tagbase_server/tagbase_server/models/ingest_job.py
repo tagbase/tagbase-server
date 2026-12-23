@@ -1,10 +1,5 @@
-# coding: utf-8
-
-from __future__ import absolute_import
-
-import re  # noqa: E501
-from datetime import date, datetime  # noqa: F401
-from typing import Dict, List  # noqa: F401
+import re
+from datetime import date, datetime
 
 from tagbase_server import util
 from tagbase_server.models.base_model_ import Model
@@ -29,7 +24,7 @@ class IngestJob(Model):
         summary=None,
         created_at=None,
         updated_at=None,
-    ):  # noqa: E501
+    ):
         """IngestJob - a model defined in OpenAPI
 
         :param id: The id of this IngestJob.  # noqa: E501
@@ -127,22 +122,22 @@ class IngestJob(Model):
         :type id: str
         """
         if id is None:
-            raise ValueError("Invalid value for `id`, must not be `None`")  # noqa: E501
+            raise ValueError("Invalid value for `id`, must not be `None`")
         if id is not None and len(id) > 36:
             raise ValueError(
                 "Invalid value for `id`, length must be less than or equal to `36`"
-            )  # noqa: E501
+            )
         if id is not None and len(id) < 36:
             raise ValueError(
                 "Invalid value for `id`, length must be greater than or equal to `36`"
-            )  # noqa: E501
+            )
         if id is not None and not re.search(
             r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
             id,
-        ):  # noqa: E501
+        ):
             raise ValueError(
                 r"Invalid value for `id`, must be a follow pattern or equal to `/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/`"
-            )  # noqa: E501
+            )
 
         self._id = id
 
@@ -166,12 +161,10 @@ class IngestJob(Model):
         :param status: The status of this IngestJob.
         :type status: str
         """
-        allowed_values = ["queued", "running", "succeeded", "failed"]  # noqa: E501
+        allowed_values = ["queued", "running", "succeeded", "failed"]
         if status not in allowed_values:
             raise ValueError(
-                "Invalid value for `status` ({0}), must be one of {1}".format(
-                    status, allowed_values
-                )
+                f"Invalid value for `status` ({status}), must be one of {allowed_values}"
             )
 
         self._status = status
@@ -199,15 +192,15 @@ class IngestJob(Model):
         if error is not None and len(error) > 10000:
             raise ValueError(
                 "Invalid value for `error`, length must be less than or equal to `10000`"
-            )  # noqa: E501
+            )
         if error is not None and len(error) < 1:
             raise ValueError(
                 "Invalid value for `error`, length must be greater than or equal to `1`"
-            )  # noqa: E501
-        if error is not None and not re.search(r"^(?!\s*$).+$", error):  # noqa: E501
+            )
+        if error is not None and not re.search(r"^(?!\s*$).+$", error):
             raise ValueError(
                 r"Invalid value for `error`, must be a follow pattern or equal to `/^(?!\s*$).+$/`"
-            )  # noqa: E501
+            )
 
         self._error = error
 
@@ -231,14 +224,14 @@ class IngestJob(Model):
         :param files_total: The files_total of this IngestJob.
         :type files_total: int
         """
-        if files_total is not None and files_total > 2147483647:  # noqa: E501
+        if files_total is not None and files_total > 2147483647:
             raise ValueError(
                 "Invalid value for `files_total`, must be a value less than or equal to `2147483647`"
-            )  # noqa: E501
-        if files_total is not None and files_total < 0:  # noqa: E501
+            )
+        if files_total is not None and files_total < 0:
             raise ValueError(
                 "Invalid value for `files_total`, must be a value greater than or equal to `0`"
-            )  # noqa: E501
+            )
 
         self._files_total = files_total
 
@@ -263,17 +256,15 @@ class IngestJob(Model):
         :type files_done: int
         """
         if files_done is None:
-            raise ValueError(
-                "Invalid value for `files_done`, must not be `None`"
-            )  # noqa: E501
-        if files_done is not None and files_done > 2147483647:  # noqa: E501
+            raise ValueError("Invalid value for `files_done`, must not be `None`")
+        if files_done is not None and files_done > 2147483647:
             raise ValueError(
                 "Invalid value for `files_done`, must be a value less than or equal to `2147483647`"
-            )  # noqa: E501
-        if files_done is not None and files_done < 0:  # noqa: E501
+            )
+        if files_done is not None and files_done < 0:
             raise ValueError(
                 "Invalid value for `files_done`, must be a value greater than or equal to `0`"
-            )  # noqa: E501
+            )
 
         self._files_done = files_done
 
@@ -297,14 +288,14 @@ class IngestJob(Model):
         :param queue_position: The queue_position of this IngestJob.
         :type queue_position: int
         """
-        if queue_position is not None and queue_position > 2147483647:  # noqa: E501
+        if queue_position is not None and queue_position > 2147483647:
             raise ValueError(
                 "Invalid value for `queue_position`, must be a value less than or equal to `2147483647`"
-            )  # noqa: E501
-        if queue_position is not None and queue_position < 0:  # noqa: E501
+            )
+        if queue_position is not None and queue_position < 0:
             raise ValueError(
                 "Invalid value for `queue_position`, must be a value greater than or equal to `0`"
-            )  # noqa: E501
+            )
 
         self._queue_position = queue_position
 

@@ -1,5 +1,3 @@
-# coding: utf-8
-
 """Nginx Basic Auth + TLS proxy stack tests.
 
 Requires: docker compose -f docker-compose.test.yml --profile stack up -d
@@ -39,7 +37,7 @@ def _stack_up():
         with httpx.Client(verify=False, timeout=2.0) as client:
             client.get(_base() + "/", auth=_auth())
         return True
-    except Exception:
+    except httpx.HTTPError:
         return False
 
 

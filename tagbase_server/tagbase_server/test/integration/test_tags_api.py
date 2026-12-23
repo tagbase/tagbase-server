@@ -1,5 +1,3 @@
-# coding: utf-8
-
 import pytest
 
 from tagbase_server.test.helpers import (

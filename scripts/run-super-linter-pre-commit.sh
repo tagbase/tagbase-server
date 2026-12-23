@@ -13,7 +13,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-IMAGE="${SUPER_LINTER_IMAGE:-ghcr.io/super-linter/super-linter:v8.7.0}"
+IMAGE="${SUPER_LINTER_IMAGE:-ghcr.io/super-linter/super-linter:v9.0.0}"
 # Official Super Linter images are linux/amd64 only (same pin as docker-compose).
 PLATFORM="${SUPER_LINTER_PLATFORM:-linux/amd64}"
 ENV_FILE="${ROOT}/.github/super-linter.env"
@@ -131,6 +131,13 @@ for rel in "${lintable[@]}"; do
 		cp -p "${src}" "${snap}/${rel}"
 	fi
 done
+
+# Git exports GIT_DIR to hooks in a linked worktree, and it overrides -C. Left
+# set, the snapshot commit below would target the real repo and re-run this hook
+# without end, so drop every repo-local variable before touching the snapshot.
+while IFS= read -r var; do
+	unset "${var}"
+done < <(git rev-parse --local-env-vars)
 
 GIT_TERMINAL_PROMPT=0 git -C "${snap}" \
 	-c init.defaultBranch=main \
