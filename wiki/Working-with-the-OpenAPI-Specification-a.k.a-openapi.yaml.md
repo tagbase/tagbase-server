@@ -10,7 +10,13 @@ An API-first approach involves developing APIs that are consistent and reusable.
 
 See [Swagger's Understanding the API-First Approach to Building Products](https://swagger.io/resources/articles/adopting-an-api-first-approach/) for loads more information.
 
-## Generating tagbase-server from openapi.yaml
+## Canonical location
+
+The specification is [`tagbase_server/tagbase_server/openapi/openapi.yaml`](https://github.com/tagbase/tagbase-server/blob/main/tagbase_server/tagbase_server/openapi/openapi.yaml). That is the file Connexion loads at runtime, the tests use, and the package ships.
+
+A duplicate `openapi.yaml` at the repository root was removed. If you fetch the spec from `https://raw.githubusercontent.com/tagbase/tagbase-server/main/openapi.yaml`, switch to `https://raw.githubusercontent.com/tagbase/tagbase-server/main/tagbase_server/tagbase_server/openapi/openapi.yaml`; the old URL now returns 404. The Swagger UI at `/docs` uses neither URL: it loads the spec the running server serves at `{base_path}/openapi.json`.
+
+## Generating tagbase-server from the OpenAPI specification
 
 A [wide variety of tooling](https://openapi-generator.tech/) exists within the OAS ecosystem, which allows us to generate clients, servers, and documentation fairly easily.
 
@@ -47,20 +53,23 @@ git clone https://github.com/tagbase/tagbase-server && cd tagbase-server
 Then generate the python-flask server
 
 ```bash
-openapi-generator generate -g python-flask -i openapi.yaml -o tagbase_server --additional-properties packageName=tagbase_server
+openapi-generator generate -g python-flask \
+  -i tagbase_server/tagbase_server/openapi/openapi.yaml \
+  -o /tmp/tagbase_server-generated \
+  --additional-properties packageName=tagbase_server
 ```
 
-The tool output will indicate any warnings or errors. Now is a good time to pay attention to them and resolve any anomalies. Once you are satisfied, you will now see the updated Flask server implementation in [tagbase-server/tagbase_server](https://github.com/tagbase/tagbase-server/tree/main/tagbase_server)
+The python-flask generator writes a copy of the spec to `<output>/tagbase_server/openapi/openapi.yaml`. Generating with `-o tagbase_server` would therefore overwrite the input spec, so generate into a scratch directory and copy over only the files you want. The tool output will indicate any warnings or errors. Now is a good time to pay attention to them and resolve any anomalies. Once you are satisfied, the updated Flask server implementation is under `/tmp/tagbase_server-generated/tagbase_server`; review the diff before copying it into [tagbase_server/tagbase_server](https://github.com/tagbase/tagbase-server/tree/main/tagbase_server).
 
-## Updating openapi.yaml
+## Updating the OpenAPI specification
 
-It is inevitable that future changes will be made to [openapi.yaml](https://github.com/tagbase/tagbase-server/blob/main/openapi.yaml). Here are some things to take into mind.
+It is inevitable that future changes will be made to [`tagbase_server/tagbase_server/openapi/openapi.yaml`](https://github.com/tagbase/tagbase-server/blob/main/tagbase_server/tagbase_server/openapi/openapi.yaml). Here are some things to take into mind.
 
 - Save yourself some hassle and use [https://editor.swagger.io/](https://editor.swagger.io/) to sanity check your OpenAPI changes.
 - The [lint-openapi target of .github/workflows/build.yml](https://github.com/tagbase/tagbase-server/blob/main/.github/workflows/build.yml) will always catch any OpenAPI linting or validation errors. It is therefore strongly recommended that you use [IBM/openapi-validator](https://github.com/IBM/openapi-validator) to sanity check your code before you touch anything else or progress any further. You can run it as follows
 
 ```bash
-lint-openapi openapi.yaml
+lint-openapi tagbase_server/tagbase_server/openapi/openapi.yaml
 ```
 
 - Once openapi-validator checks pass, go ahead and [regenerate the tagbase-server implementation](#generating-tagbase-server).

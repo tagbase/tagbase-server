@@ -10,6 +10,7 @@ Env (defaults match compose file):
 """
 
 import os
+import re
 
 import httpx
 import pytest
@@ -17,6 +18,9 @@ import pytest
 from tagbase_server.test.helpers import API_PREFIX
 
 pytestmark = pytest.mark.stack
+
+# The Swagger UI template renders `url: "<spec>"` in its init block.
+_UI_SPEC_URL = re.compile(r'url:\s*"([^"]+)"')
 
 
 def _base():
@@ -80,10 +84,33 @@ def test_http_port_redirects_to_https():
     assert location.startswith("https://")
 
 
-def test_docs_with_auth_reaches_upstream():
-    with httpx.Client(verify=False, timeout=30.0) as client:
-        response = client.get(_base() + "/docs", auth=_auth())
-    assert response.status_code != 401
+def test_docs_without_auth_returns_401():
+    with httpx.Client(verify=False, timeout=10.0) as client:
+        response = client.get(_base() + "/docs")
+    assert response.status_code == 401
+
+
+def test_docs_serves_ui_that_loads_the_proxied_spec():
+    """The deployed /docs proxy must expose both the UI and the spec it loads."""
+    with httpx.Client(
+        verify=False, timeout=30.0, follow_redirects=True, auth=_auth()
+    ) as client:
+        docs = client.get(_base() + "/docs")
+        assert docs.status_code == 200, docs.text[:200]
+        assert "text/html" in docs.headers.get("content-type", "")
+        assert "raw.githubusercontent.com" not in docs.text
+
+        match = _UI_SPEC_URL.search(docs.text)
+        assert match, "Swagger UI page did not advertise a spec URL"
+        spec_url = match.group(1)
+        assert spec_url == f"{API_PREFIX}/openapi.json"
+
+        spec = client.get(_base() + spec_url)
+        assert spec.status_code == 200, spec.text[:200]
+        assert "application/json" in spec.headers.get("content-type", "")
+        body = spec.json()
+        assert body["openapi"].startswith("3.")
+        assert body["servers"][0]["url"] == API_PREFIX
 
 
 def test_grafana_health_with_basic_auth_does_not_rechallenge():

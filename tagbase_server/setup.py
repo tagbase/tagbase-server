@@ -4,6 +4,6 @@
 from setuptools import setup
 
 # Kept for callers that import setup.VERSION.
-VERSION = "v0.19.0"
+VERSION = "v0.19.1"
 
 setup()
