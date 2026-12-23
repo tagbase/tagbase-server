@@ -4,6 +4,13 @@ import logging
 from unittest import mock
 
 import pytest
+from opentelemetry.instrumentation.logging.handler import LoggingHandler
+from opentelemetry.sdk.logs import LoggerProvider
+from opentelemetry.sdk.logs.export import (
+    InMemoryLogRecordExporter,
+    SimpleLogRecordProcessor,
+)
+from opentelemetry.sdk.resources import Resource
 
 from tagbase_server import telemetry
 
@@ -103,6 +110,47 @@ def test_setup_telemetry_instruments_flask_app(monkeypatch):
         assert telemetry.setup_telemetry(flask_app=flask_app) is True
 
     flask_instrumentor.instrument_app.assert_called_once_with(flask_app)
+
+
+def test_setup_telemetry_exports_logs_once_with_code_attributes(monkeypatch):
+    monkeypatch.setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://localhost:4317")
+    _stub_setup_dependencies(monkeypatch)
+    exporter = InMemoryLogRecordExporter()
+    monkeypatch.setattr(telemetry, "Resource", Resource)
+    monkeypatch.setattr(telemetry, "LoggerProvider", LoggerProvider)
+    monkeypatch.setattr(telemetry, "LoggingHandler", LoggingHandler)
+    monkeypatch.setattr(
+        telemetry,
+        "BatchLogRecordProcessor",
+        lambda _exporter: SimpleLogRecordProcessor(exporter),
+    )
+
+    root = logging.getLogger()
+    try:
+        assert telemetry.setup_telemetry() is True
+        logging.getLogger("tagbase_server.test").warning("exported %s", "once")
+    finally:
+        for handler in list(root.handlers):
+            if isinstance(handler, LoggingHandler):
+                root.removeHandler(handler)
+
+    records = [
+        item.log_record
+        for item in exporter.get_finished_logs()
+        if item.log_record.body == "exported once"
+    ]
+    assert len(records) == 1
+    attributes = records[0].attributes
+    assert attributes["code.file.path"] == __file__
+    assert attributes["code.function.name"] == (
+        "test_setup_telemetry_exports_logs_once_with_code_attributes"
+    )
+    assert attributes["code.line.number"] > 0
+
+    # The instrumentor must not add its own exporting handler.
+    telemetry.LoggingInstrumentor.return_value.instrument.assert_called_once_with(
+        set_logging_format=True, enable_log_auto_instrumentation=False
+    )
 
 
 def test_record_helpers_use_instruments(monkeypatch):

@@ -10,13 +10,14 @@ import logging
 import os
 
 from opentelemetry import metrics, trace
-from opentelemetry.exporter.otlp.proto.grpc._log_exporter import OTLPLogExporter
+from opentelemetry.exporter.otlp.proto.grpc.log_exporter import OTLPLogExporter
 from opentelemetry.exporter.otlp.proto.grpc.metric_exporter import OTLPMetricExporter
 from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import OTLPSpanExporter
 from opentelemetry.instrumentation.logging import LoggingInstrumentor
+from opentelemetry.instrumentation.logging.handler import LoggingHandler
 from opentelemetry.instrumentation.psycopg2 import Psycopg2Instrumentor
-from opentelemetry.sdk._logs import LoggerProvider, LoggingHandler
-from opentelemetry.sdk._logs.export import BatchLogRecordProcessor
+from opentelemetry.sdk.logs import LoggerProvider
+from opentelemetry.sdk.logs.export import BatchLogRecordProcessor
 from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.metrics.export import PeriodicExportingMetricReader
 from opentelemetry.sdk.resources import Resource
@@ -148,10 +149,18 @@ def setup_telemetry(flask_app=None) -> bool:
             OTLPLogExporter(endpoint=endpoint, insecure=True),
         )
     )
-    otel_handler = LoggingHandler(level=logging.INFO, logger_provider=logger_provider)
+    otel_handler = LoggingHandler(
+        level=logging.INFO,
+        logger_provider=logger_provider,
+        log_code_attributes=True,
+    )
     logging.getLogger().addHandler(otel_handler)
 
-    LoggingInstrumentor().instrument(set_logging_format=True)
+    # The handler above already exports logs; do not let the instrumentor add
+    # a second one.
+    LoggingInstrumentor().instrument(
+        set_logging_format=True, enable_log_auto_instrumentation=False
+    )
     Psycopg2Instrumentor().instrument()
 
     if flask_app is not None:
