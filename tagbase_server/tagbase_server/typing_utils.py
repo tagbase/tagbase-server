@@ -1,6 +1,3 @@
-# coding: utf-8
-
-
 def is_generic(klass):
     """Determine whether klass is a generic class"""
     return hasattr(klass, "__origin__")

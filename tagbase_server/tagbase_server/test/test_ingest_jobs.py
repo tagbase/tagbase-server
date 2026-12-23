@@ -1,9 +1,7 @@
-# coding: utf-8
-
 import logging
 import threading
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from unittest.mock import MagicMock, patch
 
 import psycopg2
@@ -111,9 +109,9 @@ def test_run_job_stops_on_the_first_member_error():
         patch("tagbase_server.ingest_worker.set_progress") as progress,
         patch("tagbase_server.ingest_worker.set_stage"),
         patch("tagbase_server.ingest_worker.finish_job") as finish,
+        pytest.raises(RuntimeError, match="bad member"),
     ):
-        with pytest.raises(RuntimeError, match="bad member"):
-            run_job(job)
+        run_job(job)
 
     assert [path for path, _counted, _name in seen] == [
         "/tmp/staged-a",
@@ -198,7 +196,7 @@ def test_process_next_deletes_the_staged_file_after_success(tmp_path):
 
 
 def test_public_job_carries_the_stage_member_and_timestamps_from_the_row():
-    created = datetime(2026, 11, 8, 17, 0, 0, 123000, tzinfo=timezone.utc)
+    created = datetime(2026, 11, 8, 17, 0, 0, 123000, tzinfo=UTC)
     job = public_job(
         _job_row(
             stage="Reading the file",
@@ -527,7 +525,7 @@ def test_a_duplicate_file_reports_the_duplicate_outcome(mock_connect, *_mocks):
 
 def _build_with_skips(*args):
     args[-1]["skipped_lines"] = 2
-    return [[timezone.utc, 1, "1", 3, 2]], 1
+    return [[UTC, 1, "1", 3, 2]], 1
 
 
 @patch(
@@ -578,7 +576,7 @@ def test_build_rows_counts_lines_without_a_datetime():
     with patch(
         "tagbase_server.utils.processing_utils._resolve_variable_id", return_value=1
     ):
-        rows, count = pu._build_proc_observations(
+        _rows, count = pu._build_proc_observations(
             MagicMock(), MagicMock(), lines, "f.txt", 3, 2, timings
         )
 

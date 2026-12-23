@@ -1,9 +1,9 @@
-# coding: utf-8
-
 import os
 import tempfile
-from datetime import timezone
+from datetime import UTC
 from io import StringIO
+from pathlib import Path
+from typing import ClassVar
 from unittest import mock
 
 import psycopg2
@@ -53,7 +53,7 @@ def test_configure_cors_applies_allowlist(monkeypatch):
 
 def test_io_utils_uses_tempfile_dir_not_literal_tmp():
     assert io_utils.TEMP_DIR == tempfile.gettempdir()
-    source = open(io_utils.__file__, encoding="utf-8").read()
+    source = Path(io_utils.__file__).read_text(encoding="utf-8")
     assert "/tmp/" not in source
 
 
@@ -154,10 +154,10 @@ def test_ingest_post_archive_path(mock_post, mock_materialize, mock_queue, mock_
 
 
 def test_processing_utils_has_no_pytz():
-    source = open(pu.__file__, encoding="utf-8").read()
+    source = Path(pu.__file__).read_text(encoding="utf-8")
     assert "pytz" not in source
-    assert "timezone.utc" in source
-    assert timezone.utc is not None
+    assert "tz=UTC" in source
+    assert UTC is not None
 
 
 def test_resolve_variable_id_cache_and_lookup():
@@ -215,7 +215,7 @@ def test_resolve_variable_id_insert_returning():
 
 
 def test_dataframe_to_buffer_and_migrate():
-    proc_obs = [[timezone.utc, 1, "1.0", 2, 3]]
+    proc_obs = [[UTC, 1, "1.0", 2, 3]]
     buffer = pu._dataframe_to_buffer(proc_obs, 1)
     assert isinstance(buffer, StringIO)
 
@@ -315,7 +315,7 @@ def test_process_etuff_file_full_path(
     mock_insert.return_value = 3
     mock_meta.return_value = [("3", "1", "v")]
     mock_meta_only.return_value = False
-    mock_build.return_value = ([[timezone.utc, 1, "1", 3, 2]], 1)
+    mock_build.return_value = ([[UTC, 1, "1", 3, 2]], 1)
     mock_buffer.return_value = StringIO("x")
     mock_migrate.return_value = 0.1
     assert (
@@ -353,15 +353,20 @@ def test_process_etuff_file_duplicate(mock_hashes, mock_connect, mock_props):
 
 def test_base_model_ne_and_to_dict_branches():
     class Child(Model):
-        openapi_types = {"name": str}
-        attribute_map = {"name": "name"}
+        openapi_types: ClassVar[dict] = {"name": str}
+        attribute_map: ClassVar[dict] = {"name": "name"}
 
         def __init__(self, name="x"):
             self.name = name
 
     class Parent(Model):
-        openapi_types = {"items": list, "nested": object, "mapping": dict, "plain": str}
-        attribute_map = {
+        openapi_types: ClassVar[dict] = {
+            "items": list,
+            "nested": object,
+            "mapping": dict,
+            "plain": str,
+        }
+        attribute_map: ClassVar[dict] = {
             "items": "items",
             "nested": "nested",
             "mapping": "mapping",
@@ -382,4 +387,5 @@ def test_base_model_ne_and_to_dict_branches():
     a = TagPut200.from_dict({"code": "200", "message": "a"})
     b = TagPut200.from_dict({"code": "200", "message": "b"})
     assert a != b
-    assert not (a != a)
+    same_as_a = TagPut200.from_dict({"code": "200", "message": "a"})
+    assert (a != same_as_a) is False

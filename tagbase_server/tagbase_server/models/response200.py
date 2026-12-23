@@ -1,9 +1,4 @@
-# coding: utf-8
-
-from __future__ import absolute_import
-
-from datetime import date, datetime  # noqa: F401
-from typing import Dict, List  # noqa: F401
+from datetime import date, datetime
 
 from tagbase_server import util
 from tagbase_server.models.base_model_ import Model
@@ -15,7 +10,7 @@ class Response200(Model):
     Do not edit the class manually.
     """
 
-    def __init__(self, code=None, elapsed=None, message=None):  # noqa: E501
+    def __init__(self, code=None, elapsed=None, message=None):
         """Response200 - a model defined in OpenAPI
 
         :param code: The code of this Response200.  # noqa: E501

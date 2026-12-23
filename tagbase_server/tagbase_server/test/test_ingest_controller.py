@@ -1,5 +1,3 @@
-# coding: utf-8
-
 """Unit-level ingest controller checks (no Postgres).
 
 Full ingest success paths live under test/integration/.

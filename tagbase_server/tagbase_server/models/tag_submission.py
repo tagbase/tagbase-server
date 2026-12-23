@@ -1,9 +1,4 @@
-# coding: utf-8
-
-from __future__ import absolute_import
-
-from datetime import date, datetime  # noqa: F401
-from typing import Dict, List  # noqa: F401
+from datetime import date, datetime
 
 from tagbase_server import util
 from tagbase_server.models.base_model_ import Model
@@ -26,7 +21,7 @@ class TagSubmission(Model):
         submission_id=None,
         tag_id=None,
         version=None,
-    ):  # noqa: E501
+    ):
         """TagSubmission - a model defined in OpenAPI
 
         :param dataset_id: The dataset_id of this TagSubmission.  # noqa: E501
@@ -53,7 +48,7 @@ class TagSubmission(Model):
             "date_time": str,
             "filename": str,
             "hash_sha256": str,
-            "metadata": Dict[str, str],
+            "metadata": dict[str, str],
             "notes": str,
             "submission_id": int,
             "tag_id": int,

@@ -1,4 +1,5 @@
 line-length = 120
+target-version = "py312"
 exclude = [".tox", ".git", "__pycache__", "tagbase_server/.tox"]
 
 [lint]

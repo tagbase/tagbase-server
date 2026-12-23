@@ -1,5 +1,3 @@
-# coding: utf-8
-
 from tagbase_server.encoder import create_jsonifier
 from tagbase_server.models.tag_put200 import TagPut200
 from tagbase_server.test.conftest import create_test_app

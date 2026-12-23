@@ -3,8 +3,8 @@ import logging
 import os
 import threading
 import time
+from datetime import UTC
 from datetime import datetime as dt
-from datetime import timezone
 from io import StringIO
 
 import pandas as pd
@@ -91,12 +91,8 @@ def process_global_attributes_metadata(
         else:
             logger.warning("Metadata line %s NOT in expected format!", line)
 
-    attributes_names = ", ".join(
-        ["'{}'".format(attrib_name) for attrib_name in attributes_map.keys()]
-    )
-    attribute_ids_query = "SELECT attribute_id, attribute_name FROM metadata_types WHERE attribute_name IN ({})".format(
-        attributes_names
-    )
+    attributes_names = ", ".join([f"'{attrib_name}'" for attrib_name in attributes_map])
+    attribute_ids_query = f"SELECT attribute_id, attribute_name FROM metadata_types WHERE attribute_name IN ({attributes_names})"
     logger.debug("Query=%s", attribute_ids_query)
     cur.execute(attribute_ids_query)
     rows = cur.fetchall()
@@ -131,9 +127,7 @@ def get_tag_id(cur, dataset_id):
     :param dataset_id: Dataset ID as described above.
     :type dataset_id: str
     """
-    sql_query = "SELECT COALESCE(MAX(tag_id), NEXTVAL('submission_tag_id_seq')) FROM submission WHERE dataset_id = '{}'".format(
-        dataset_id
-    )
+    sql_query = f"SELECT COALESCE(MAX(tag_id), NEXTVAL('submission_tag_id_seq')) FROM submission WHERE dataset_id = '{dataset_id}'"
     logger.debug("Executing: %s", sql_query)
     cur.execute(sql_query)
     result = cur.fetchone()[0]
@@ -162,17 +156,13 @@ def get_dataset_id(cur, instrument_name, serial_number, ptt, platform):
     :type platform: str
     """
     cur.execute(
-        "SELECT COALESCE(MAX(dataset_id), NEXTVAL('dataset_dataset_id_seq')) FROM dataset WHERE instrument_name = '{}' AND serial_number = '{}' AND ptt = '{}' AND platform = '{}'".format(
-            instrument_name, serial_number, ptt, platform
-        )
+        f"SELECT COALESCE(MAX(dataset_id), NEXTVAL('dataset_dataset_id_seq')) FROM dataset WHERE instrument_name = '{instrument_name}' AND serial_number = '{serial_number}' AND ptt = '{ptt}' AND platform = '{platform}'"
     )
     dataset_id = cur.fetchone()[0]
     logger.debug("Computed dataset_id: %s", dataset_id)
 
     cur.execute(
-        "INSERT INTO dataset (dataset_id, instrument_name, serial_number, ptt, platform) VALUES ('{}', '{}', '{}', '{}', '{}') ON CONFLICT DO NOTHING".format(
-            dataset_id, instrument_name, serial_number, ptt, platform
-        )
+        f"INSERT INTO dataset (dataset_id, instrument_name, serial_number, ptt, platform) VALUES ('{dataset_id}', '{instrument_name}', '{serial_number}', '{ptt}', '{platform}') ON CONFLICT DO NOTHING"
     )
     logger.debug(
         "Successful INSERT of '%s' into 'dataset' table.",
@@ -183,9 +173,7 @@ def get_dataset_id(cur, instrument_name, serial_number, ptt, platform):
 
 def get_submission_id(cur, tag_id, dataset_id, data_sha256):
     cur.execute(
-        "SELECT submission_id FROM submission WHERE tag_id = '{}' AND dataset_id = '{}' AND data_sha256 = '{}'".format(
-            tag_id, dataset_id, data_sha256
-        )
+        f"SELECT submission_id FROM submission WHERE tag_id = '{tag_id}' AND dataset_id = '{dataset_id}' AND data_sha256 = '{data_sha256}'"
     )
     db_results = cur.fetchone()
     if not db_results:
@@ -212,7 +200,7 @@ def insert_new_submission(
         (
             tag_id,
             submission_filename,
-            dt.now(tz=timezone.utc).astimezone(get_localzone()),
+            dt.now(tz=UTC).astimezone(get_localzone()),
             notes,
             version,
             file_sha256,
@@ -256,10 +244,7 @@ def detect_duplicate_file(cursor, file_sha256):
         file_sha256,
         duplicate,
     )
-    if duplicate is not None:
-        return True
-    else:
-        return False
+    return duplicate is not None
 
 
 def get_dataset_properties(submission_filename):
@@ -340,10 +325,7 @@ def is_only_metadata_change(cursor, metadata_hash, file_content_hash):
         metadata_hash,
         different_metadata_stored,
     )
-    if different_metadata_stored:
-        return True
-    else:
-        return False
+    return bool(different_metadata_stored)
 
 
 def insert_metadata(cur, metadata, tag_id):
@@ -358,12 +340,9 @@ def insert_metadata(cur, metadata, tag_id):
                 + mog.decode("utf-8")
                 + " ON CONFLICT (submission_id, attribute_id) DO NOTHING"
             )
-        except (
-            Exception,
-            psycopg2.DatabaseError,
-        ):
+        except Exception:
             record_db_error("insert_metadata")
-            logger.error("Error inserting metadata for tag %s", x)
+            logger.exception("Error inserting metadata for tag %s", x)
     logger.debug("Inserted metadata attributes: %s", metadata)
 
 
@@ -371,12 +350,10 @@ def update_submission_metadata(
     cur, tag_id, metadata, submission_id, dataset_id, metadata_hash
 ):
     # update submission information
-    current_time = dt.now(tz=timezone.utc).astimezone(get_localzone())
+    current_time = dt.now(tz=UTC).astimezone(get_localzone())
     cur.execute(
-        "UPDATE submission SET md_sha256 = '{}', date_time = '{}'"
-        " WHERE tag_id = {} AND dataset_id = {} AND submission_id = {}".format(
-            metadata_hash, current_time, tag_id, dataset_id, submission_id
-        )
+        f"UPDATE submission SET md_sha256 = '{metadata_hash}', date_time = '{current_time}'"
+        f" WHERE tag_id = {tag_id} AND dataset_id = {dataset_id} AND submission_id = {submission_id}"
     )
     logger.info(
         "Submission_id=%s updated with metadata hash=%s", submission_id, metadata_hash
@@ -390,16 +367,11 @@ def update_submission_metadata(
         attribute_value = str(attribute_value).strip('"')
         try:
             cur.execute(
-                "UPDATE metadata SET attribute_value = '{}' WHERE submission_id = {} AND tag_id = {} AND attribute_id = {}".format(
-                    attribute_value, submission_id, tag_id, attribute_id
-                )
+                f"UPDATE metadata SET attribute_value = '{attribute_value}' WHERE submission_id = {submission_id} AND tag_id = {tag_id} AND attribute_id = {attribute_id}"
             )
-        except (
-            Exception,
-            psycopg2.DatabaseError,
-        ):
+        except Exception:
             record_db_error("update_metadata")
-            logger.error("Error updating metadata for tag %s", x)
+            logger.exception("Error updating metadata for tag %s", x)
     logger.info("Updated metadata attributes: %s", metadata)
 
 
@@ -492,7 +464,7 @@ def _build_proc_observations(
         num_lines_content,
     )
 
-    for counter in range(0, num_lines_content):
+    for counter in range(num_lines_content):
         line = file_content[counter]
         line_number = counter + 1
         tokens = line.split(",")
@@ -508,9 +480,7 @@ def _build_proc_observations(
         if tokens[0] != '""' and tokens[0] != "":
             if tokens[0].startswith('"'):
                 tokens[0].replace('"', "")
-            date_time = dt.strptime(tokens[0], "%Y-%m-%d %H:%M:%S").astimezone(
-                timezone.utc
-            )
+            date_time = dt.strptime(tokens[0], "%Y-%m-%d %H:%M:%S").astimezone(UTC)
         else:
             stripped_line = line.strip("\n")
             msg = f"*{submission_filename}* _line:{line_number}_ - No datetime... skipping line: {stripped_line}"
@@ -742,104 +712,104 @@ def process_etuff_file(
             _record("error", round(time.perf_counter() - start, 2))
             raise
 
-    with conn:
-        with conn.cursor() as cur:
-            with tracer.start_as_current_span("ingest.persist") as persist_span:
-                try:
-                    if detect_duplicate_file(cur, entire_file_hash):
-                        logger.info(
-                            "Data file '%s' with SHA256 hash '%s' identified as exact duplicate. No ingestion performed.",
-                            submission_filename,
-                            entire_file_hash,
-                        )
-                        _record("duplicate", round(time.perf_counter() - start, 2))
-                        _outcome("duplicate")
-                        return 1
+    with conn, conn.cursor() as cur, tracer.start_as_current_span(
+        "ingest.persist"
+    ) as persist_span:
+        try:
+            if detect_duplicate_file(cur, entire_file_hash):
+                logger.info(
+                    "Data file '%s' with SHA256 hash '%s' identified as exact duplicate. No ingestion performed.",
+                    submission_filename,
+                    entire_file_hash,
+                )
+                _record("duplicate", round(time.perf_counter() - start, 2))
+                _outcome("duplicate")
+                return 1
 
-                    dataset_id = get_dataset_id(
-                        cur, instrument_name, serial_number, ptt, platform
-                    )
-                    tag_id = get_tag_id(cur, dataset_id)
-                    submission_id = get_submission_id(
-                        cur,
-                        tag_id,
-                        dataset_id,
-                        content_hash,
-                    )
+            dataset_id = get_dataset_id(
+                cur, instrument_name, serial_number, ptt, platform
+            )
+            tag_id = get_tag_id(cur, dataset_id)
+            submission_id = get_submission_id(
+                cur,
+                tag_id,
+                dataset_id,
+                content_hash,
+            )
 
-                    if not submission_id:
-                        submission_id = insert_new_submission(
-                            cur,
-                            tag_id,
-                            submission_filename,
-                            notes,
-                            version,
-                            entire_file_hash,
-                            dataset_id,
-                            metadata_hash,
-                            content_hash,
-                        )
+            if not submission_id:
+                submission_id = insert_new_submission(
+                    cur,
+                    tag_id,
+                    submission_filename,
+                    notes,
+                    version,
+                    entire_file_hash,
+                    dataset_id,
+                    metadata_hash,
+                    content_hash,
+                )
 
-                    persist_span.set_attribute("tag_id", tag_id)
-                    persist_span.set_attribute("submission_id", submission_id)
+            persist_span.set_attribute("tag_id", tag_id)
+            persist_span.set_attribute("submission_id", submission_id)
 
-                    metadata = process_global_attributes_metadata(
-                        metadata_content,
-                        cur,
-                        submission_id,
-                        submission_filename,
-                        number_global_attributes_lines,
-                    )
+            metadata = process_global_attributes_metadata(
+                metadata_content,
+                cur,
+                submission_id,
+                submission_filename,
+                number_global_attributes_lines,
+            )
 
-                    if is_only_metadata_change(cur, metadata_hash, content_hash):
-                        update_submission_metadata(
-                            cur,
-                            tag_id,
-                            metadata,
-                            submission_id,
-                            dataset_id,
-                            metadata_hash,
-                        )
-                        _record("metadata_only", round(time.perf_counter() - start, 2))
-                        _outcome("metadata_only")
-                        return 1
+            if is_only_metadata_change(cur, metadata_hash, content_hash):
+                update_submission_metadata(
+                    cur,
+                    tag_id,
+                    metadata,
+                    submission_id,
+                    dataset_id,
+                    metadata_hash,
+                )
+                _record("metadata_only", round(time.perf_counter() - start, 2))
+                _outcome("metadata_only")
+                return 1
 
-                    proc_obs, len_proc_obs = _build_proc_observations(
-                        cur,
-                        conn,
-                        file_content,
-                        submission_filename,
-                        submission_id,
-                        tag_id,
-                        timings,
-                    )
-                    insert_metadata(cur, metadata, tag_id)
-                    buffer = _dataframe_to_buffer(proc_obs, len_proc_obs, timings)
-                    sub_elapsed = _migrate_proc_observations(
-                        cur,
-                        conn,
-                        buffer,
-                        submission_id,
-                        referencetrack_included,
-                        timings,
-                    )
-                    if sub_elapsed is False:
-                        record_db_error("migrate_proc_observations")
-                        return _soft_error(
-                            "error",
-                            round(time.perf_counter() - start, 2),
-                            "failed to migrate proc observations",
-                        )
-                    record_rows_written(len_proc_obs)
-                    logger.info(
-                        "Successful migration of %s 'proc_observations'. Elapsed time: %s second(s).",
-                        len_proc_obs,
-                        sub_elapsed,
-                    )
-                except Exception:
-                    record_db_error("persist")
-                    _record("error", round(time.perf_counter() - start, 2))
-                    raise
+            proc_obs, len_proc_obs = _build_proc_observations(
+                cur,
+                conn,
+                file_content,
+                submission_filename,
+                submission_id,
+                tag_id,
+                timings,
+            )
+            insert_metadata(cur, metadata, tag_id)
+            buffer = _dataframe_to_buffer(proc_obs, len_proc_obs, timings)
+            sub_elapsed = _migrate_proc_observations(
+                cur,
+                conn,
+                buffer,
+                submission_id,
+                referencetrack_included,
+                timings,
+            )
+            if sub_elapsed is False:
+                record_db_error("migrate_proc_observations")
+                return _soft_error(
+                    "error",
+                    round(time.perf_counter() - start, 2),
+                    "failed to migrate proc observations",
+                )
+            record_rows_written(len_proc_obs)
+            logger.info(
+                "Successful migration of %s 'proc_observations'. Elapsed time: %s second(s).",
+                len_proc_obs,
+                sub_elapsed,
+            )
+        except Exception:
+            record_db_error("persist")
+            _record("error", round(time.perf_counter() - start, 2))
+            raise
 
     conn.commit()
 

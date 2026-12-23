@@ -3,20 +3,18 @@ import typing
 
 from tagbase_server import util
 
-T = typing.TypeVar("T")
 
-
-class Model(object):
+class Model:
     # openapiTypes: The key is attribute name and the
     # value is attribute type.
-    openapi_types: typing.Dict[str, type] = {}
+    openapi_types: typing.ClassVar[dict[str, type]] = {}
 
     # attributeMap: The key is attribute name and the
     # value is json key in definition.
-    attribute_map: typing.Dict[str, str] = {}
+    attribute_map: typing.ClassVar[dict[str, str]] = {}
 
     @classmethod
-    def from_dict(cls: typing.Type[T], dikt) -> T:
+    def from_dict(cls, dikt) -> typing.Self:
         """Returns the dict as a model"""
         return util.deserialize_model(dikt, cls)
 

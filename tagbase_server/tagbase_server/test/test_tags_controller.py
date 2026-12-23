@@ -1,5 +1,3 @@
-# coding: utf-8
-
 """Tags controller unit smoke (no Postgres).
 
 CRUD success paths live under test/integration/test_tags_api.py.

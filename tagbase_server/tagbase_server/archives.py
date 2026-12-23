@@ -157,13 +157,7 @@ def _sniff(path: str) -> str:
 
 def _member_name(name: str) -> str:
     parts = PurePosixPath(name).parts
-    if (
-        not name
-        or name.startswith("/")
-        or name.startswith("\\")
-        or ".." in parts
-        or "\\" in name
-    ):
+    if not name or name.startswith(("/", "\\")) or ".." in parts or "\\" in name:
         raise ArchiveError(f"archive member path is not allowed: {name}")
     return str(PurePosixPath(*parts))
 
@@ -235,9 +229,7 @@ def _inspect_tar(path: str) -> None:
         with tarfile.open(path, "r:gz") as archive:
             declared = 0
             txts = 0
-            count = 0
-            for member in archive:
-                count += 1
+            for count, member in enumerate(archive, start=1):
                 _reject_tar_member(member)
                 if member.isfile():
                     declared += member.size

@@ -33,7 +33,7 @@ def make_hash_sha256(o):
 
 def make_hashable(o):
     if isinstance(o, (tuple, list)):
-        return tuple((make_hashable(e) for e in o))
+        return tuple(make_hashable(e) for e in o)
 
     if isinstance(o, dict):
         return tuple(sorted((k, make_hashable(v)) for k, v in o.items()))
