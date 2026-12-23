@@ -86,7 +86,9 @@ services:
       start_period: 15s
     ports:
       - "80:80"
-      - "443:443"
+      # Loopback only: some GitHub runners hold 127.0.0.2:443, so binding
+      # 0.0.0.0:443 fails (actions/runner-images#15496).
+      - "127.0.0.1:443:443"
     volumes:
       - ./services/nginx/config/nginx.test.conf:/etc/nginx/nginx.conf:ro
       - ./services/nginx/proxy/:/usr/share/nginx/html/:ro
