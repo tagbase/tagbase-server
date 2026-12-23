@@ -1,5 +1,3 @@
-# coding: utf-8
-
 import logging
 import os
 from pathlib import Path
@@ -63,7 +61,7 @@ def postgres_available():
         conn = psycopg2.connect(**_pg_connect_kwargs())
         conn.close()
         return True
-    except Exception:
+    except psycopg2.Error:
         return False
 
 

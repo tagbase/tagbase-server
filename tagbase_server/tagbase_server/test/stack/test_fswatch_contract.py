@@ -1,5 +1,3 @@
-# coding: utf-8
-
 """Contract tests for fswatch post.sh against a mock ingest HTTP server.
 
 Uses a fake ``fswatch`` on PATH so tests do not depend on host FSEvents/inotify
@@ -15,6 +13,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from typing import ClassVar
 from urllib.parse import parse_qs, urlparse
 
 import pytest
@@ -68,11 +67,11 @@ done
 
 
 class _IngestHandler(BaseHTTPRequestHandler):
-    requests = []
+    requests: ClassVar[list] = []
     job_status = "succeeded"
     get_status = 200
 
-    def do_POST(self):  # noqa: N802
+    def do_POST(self):
         length = int(self.headers.get("Content-Length", "0"))
         body = self.rfile.read(length) if length else b""
         parsed = urlparse(self.path)
@@ -91,7 +90,7 @@ class _IngestHandler(BaseHTTPRequestHandler):
             b'{"id":"11111111-1111-1111-1111-111111111111","status":"queued"}'
         )
 
-    def do_GET(self):  # noqa: N802
+    def do_GET(self):
         parsed = urlparse(self.path)
         if not parsed.path.endswith("/11111111-1111-1111-1111-111111111111"):
             self.send_response(404)
@@ -113,7 +112,7 @@ class _IngestHandler(BaseHTTPRequestHandler):
         )
         self.wfile.write(payload.encode())
 
-    def log_message(self, format, *args):  # noqa: A003
+    def log_message(self, format, *args):
         return
 
 
@@ -148,7 +147,8 @@ def _install_fake_fswatch(work):
 
 
 def _run_fswatch(env, log_path):
-    log_f = open(log_path, "w", encoding="utf-8")
+    # Stays open for the child process; _stop_fswatch closes it.
+    log_f = open(log_path, "w", encoding="utf-8")  # noqa: SIM115
     proc = subprocess.Popen(
         ["bash", str(POST_SH)],
         env=env,
@@ -156,7 +156,7 @@ def _run_fswatch(env, log_path):
         stderr=subprocess.STDOUT,
         start_new_session=True,
     )
-    proc._log_f = log_f  # noqa: SLF001 — closed in _stop_fswatch
+    proc._log_f = log_f
     return proc
 
 
@@ -183,7 +183,7 @@ def _stop_fswatch(proc, timeout=5):
         if log_f is not None:
             try:
                 log_f.close()
-            except Exception:
+            except OSError:
                 pass
 
 

@@ -1,5 +1,3 @@
-# coding: utf-8
-
 """Upload page browser check against the running compose stack.
 
 Starts headless Chrome and runs upload_page_sanity.mjs, which drives the page
@@ -60,7 +58,7 @@ def _stack_up():
         with httpx.Client(verify=False, timeout=2.0) as client:
             client.get(_page_url(), auth=_auth())
         return True
-    except Exception:
+    except httpx.HTTPError:
         return False
 
 

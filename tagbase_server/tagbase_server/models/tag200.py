@@ -1,13 +1,8 @@
-# coding: utf-8
-
-from __future__ import absolute_import
-
-from datetime import date, datetime  # noqa: F401
-from typing import Dict, List  # noqa: F401
+from datetime import date, datetime
 
 from tagbase_server import util
 from tagbase_server.models.base_model_ import Model
-from tagbase_server.models.tag_submission import TagSubmission  # noqa: E501
+from tagbase_server.models.tag_submission import TagSubmission
 
 
 class Tag200(Model):
@@ -16,7 +11,7 @@ class Tag200(Model):
     Do not edit the class manually.
     """
 
-    def __init__(self, tag=None, tag_id=None, filename=None):  # noqa: E501
+    def __init__(self, tag=None, tag_id=None, filename=None):
         """Tag200 - a model defined in OpenAPI
 
         :param tag: The tag of this Tag200.  # noqa: E501
@@ -27,7 +22,7 @@ class Tag200(Model):
         :type filename: str
         """
         self.openapi_types = {
-            "tag": List[TagSubmission],
+            "tag": list[TagSubmission],
             "tag_id": int,
             "filename": str,
         }
@@ -72,11 +67,11 @@ class Tag200(Model):
         if tag is not None and len(tag) > 100:
             raise ValueError(
                 "Invalid value for `tag`, number of items must be less than or equal to `100`"
-            )  # noqa: E501
+            )
         if tag is not None and len(tag) < 1:
             raise ValueError(
                 "Invalid value for `tag`, number of items must be greater than or equal to `1`"
-            )  # noqa: E501
+            )
 
         self._tag = tag
 

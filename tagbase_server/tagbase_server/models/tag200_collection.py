@@ -1,13 +1,8 @@
-# coding: utf-8
-
-from __future__ import absolute_import
-
-from datetime import date, datetime  # noqa: F401
-from typing import Dict, List  # noqa: F401
+from datetime import date, datetime
 
 from tagbase_server import util
 from tagbase_server.models.base_model_ import Model
-from tagbase_server.models.tag200_summary import Tag200Summary  # noqa: E501
+from tagbase_server.models.tag200_summary import Tag200Summary
 
 
 class Tag200Collection(Model):
@@ -16,7 +11,7 @@ class Tag200Collection(Model):
     Do not edit the class manually.
     """
 
-    def __init__(self, count=None, tags=None):  # noqa: E501
+    def __init__(self, count=None, tags=None):
         """Tag200Collection - a model defined in OpenAPI
 
         :param count: The count of this Tag200Collection.  # noqa: E501
@@ -24,7 +19,7 @@ class Tag200Collection(Model):
         :param tags: The tags of this Tag200Collection.  # noqa: E501
         :type tags: List[Tag200Summary]
         """
-        self.openapi_types = {"count": int, "tags": List[Tag200Summary]}
+        self.openapi_types = {"count": int, "tags": list[Tag200Summary]}
 
         self.attribute_map = {"count": "count", "tags": "tags"}
 
@@ -88,10 +83,10 @@ class Tag200Collection(Model):
         if tags is not None and len(tags) > 100000:
             raise ValueError(
                 "Invalid value for `tags`, number of items must be less than or equal to `100000`"
-            )  # noqa: E501
+            )
         if tags is not None and len(tags) < 1:
             raise ValueError(
                 "Invalid value for `tags`, number of items must be greater than or equal to `1`"
-            )  # noqa: E501
+            )
 
         self._tags = tags

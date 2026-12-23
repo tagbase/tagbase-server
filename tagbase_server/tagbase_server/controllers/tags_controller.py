@@ -1,14 +1,14 @@
 import logging
 
-from tagbase_server.models.tag200 import Tag200  # noqa: E501
-from tagbase_server.models.tag_put200 import TagPut200  # noqa: E501
+from tagbase_server.models.tag200 import Tag200
+from tagbase_server.models.tag_put200 import TagPut200
 from tagbase_server.problem import as_json
 from tagbase_server.utils.db_utils import connect
 
 logger = logging.getLogger(__name__)
 
 
-def delete_tag_sub(sub_id, tag_id):  # noqa: E501
+def delete_tag_sub(sub_id, tag_id):
     """Delete a tag submission
 
     Delete a tag submission # noqa: E501
@@ -21,15 +21,12 @@ def delete_tag_sub(sub_id, tag_id):  # noqa: E501
     :rtype: Union[None, Tuple[None, int], Tuple[None, int, Dict[str, str]]
     """
     conn = connect()
-    with conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                "CALL sp_delete_submission(%s, %s);", (int(tag_id), int(sub_id))
-            )
+    with conn, conn.cursor() as cur:
+        cur.execute("CALL sp_delete_submission(%s, %s);", (int(tag_id), int(sub_id)))
     return None, 204
 
 
-def delete_tag(tag_id):  # noqa: E501
+def delete_tag(tag_id):
     """Delete an individual tag
 
     Delete an individual tag # noqa: E501
@@ -40,13 +37,12 @@ def delete_tag(tag_id):  # noqa: E501
     :rtype: Union[None, Tuple[None, int], Tuple[None, int, Dict[str, str]]
     """
     conn = connect()
-    with conn:
-        with conn.cursor() as cur:
-            cur.execute("CALL sp_delete_tag(%s);", (tag_id,))
+    with conn, conn.cursor() as cur:
+        cur.execute("CALL sp_delete_tag(%s);", (tag_id,))
     return None, 204
 
 
-def delete_tags():  # noqa: E501
+def delete_tags():
     """Delete all tags
 
     Delete all tags # noqa: E501
@@ -55,13 +51,12 @@ def delete_tags():  # noqa: E501
     :rtype: Union[None, Tuple[None, int], Tuple[None, int, Dict[str, str]]
     """
     conn = connect()
-    with conn:
-        with conn.cursor() as cur:
-            cur.execute("CALL sp_delete_all_tags();")
+    with conn, conn.cursor() as cur:
+        cur.execute("CALL sp_delete_all_tags();")
     return None, 204
 
 
-def get_tag(tag_id):  # noqa: E501
+def get_tag(tag_id):
     """Get information about an individual tag
 
     Get information about an individual tag # noqa: E501
@@ -72,41 +67,40 @@ def get_tag(tag_id):  # noqa: E501
     :rtype: Union[Tag200, Tuple[Tag200, int], Tuple[Tag200, int, Dict[str, str]]
     """
     conn = connect()
-    with conn:
-        with conn.cursor() as cur:
+    with conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM submission WHERE tag_id = %s ORDER BY submission_id",
+            (tag_id,),
+        )
+        subs_results = cur.fetchall()
+        subs = []
+        for row in subs_results:
             cur.execute(
-                "SELECT * FROM submission WHERE tag_id = %s ORDER BY submission_id",
-                (tag_id,),
+                "SELECT mt.attribute_name, md.attribute_value FROM metadata_types mt, metadata md "
+                "WHERE md.attribute_id = mt.attribute_id AND md.submission_id = %s;",
+                (row[0],),
             )
-            subs_results = cur.fetchall()
-            subs = []
-            for row in subs_results:
-                cur.execute(
-                    "SELECT mt.attribute_name, md.attribute_value FROM metadata_types mt, metadata md "
-                    "WHERE md.attribute_id = mt.attribute_id AND md.submission_id = %s;",
-                    (row[0],),
-                )
-                meta_dict = {}
-                md_results = cur.fetchall()
-                for md_row in md_results:
-                    meta_dict[md_row[0]] = md_row[1]
-                subs.append(
-                    {
-                        "submission_id": row[0],
-                        "tag_id": row[1],
-                        "date_time": row[2],
-                        "filename": row[3],
-                        "version": row[4],
-                        "notes": row[5],
-                        "hash_sha256": row[6],
-                        "dataset_id": row[7],
-                        "metadata": meta_dict,
-                    }
-                )
-            return as_json(Tag200.from_dict({"tag": subs}))
+            meta_dict = {}
+            md_results = cur.fetchall()
+            for md_row in md_results:
+                meta_dict[md_row[0]] = md_row[1]
+            subs.append(
+                {
+                    "submission_id": row[0],
+                    "tag_id": row[1],
+                    "date_time": row[2],
+                    "filename": row[3],
+                    "version": row[4],
+                    "notes": row[5],
+                    "hash_sha256": row[6],
+                    "dataset_id": row[7],
+                    "metadata": meta_dict,
+                }
+            )
+        return as_json(Tag200.from_dict({"tag": subs}))
 
 
-def list_tags():  # noqa: E501
+def list_tags():
     """Get information about all tags
 
     Get information about all tags # noqa: E501
@@ -115,22 +109,21 @@ def list_tags():  # noqa: E501
     :rtype: Union[Tag200Collection, Tuple[Tag200Collection, int], Tuple[Tag200Collection, int, Dict[str, str]]
     """
     conn = connect()
-    with conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                "SELECT DISTINCT tag_id, filename FROM submission ORDER BY tag_id",
-            )
-            tags = []
-            for tag in cur.fetchall():
-                tags.append({"tag_id": tag[0], "filename": tag[1]})
-            cur.execute(
-                "SELECT COUNT(DISTINCT tag_id) FROM submission",
-            )
-            count = cur.fetchone()[0]
-            return as_json({"count": count, "tags": tags})
+    with conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT DISTINCT tag_id, filename FROM submission ORDER BY tag_id",
+        )
+        tags = []
+        for tag in cur.fetchall():
+            tags.append({"tag_id": tag[0], "filename": tag[1]})
+        cur.execute(
+            "SELECT COUNT(DISTINCT tag_id) FROM submission",
+        )
+        count = cur.fetchone()[0]
+        return as_json({"count": count, "tags": tags})
 
 
-def replace_tag_sub(sub_id, tag_id, notes=None, version=None):  # noqa: E501
+def replace_tag_sub(sub_id, tag_id, notes=None, version=None):
     """Update the &#39;notes&#39; and/or &#39;version&#39; associated with a tag submission
 
     Update a tag submission # noqa: E501
@@ -147,19 +140,18 @@ def replace_tag_sub(sub_id, tag_id, notes=None, version=None):  # noqa: E501
     :rtype: Union[TagPut200, Tuple[TagPut200, int], Tuple[TagPut200, int, Dict[str, str]]
     """
     conn = connect()
-    with conn:
-        with conn.cursor() as cur:
-            if notes is not None:
-                cur.execute(
-                    "UPDATE submission SET notes = %s WHERE tag_id = %s AND submission_id = %s",
-                    (notes, tag_id, sub_id),
-                )
-            if version is not None:
-                cur.execute(
-                    "UPDATE submission SET version = %s WHERE tag_id = %s AND submission_id = %s",
-                    (version, tag_id, sub_id),
-                )
-            message = (
-                f"tag_id: '{int(tag_id)}' sub_id: '{int(sub_id)}' successfully updated."
+    with conn, conn.cursor() as cur:
+        if notes is not None:
+            cur.execute(
+                "UPDATE submission SET notes = %s WHERE tag_id = %s AND submission_id = %s",
+                (notes, tag_id, sub_id),
             )
-            return as_json(TagPut200.from_dict({"code": "200", "message": message}))
+        if version is not None:
+            cur.execute(
+                "UPDATE submission SET version = %s WHERE tag_id = %s AND submission_id = %s",
+                (version, tag_id, sub_id),
+            )
+        message = (
+            f"tag_id: '{int(tag_id)}' sub_id: '{int(sub_id)}' successfully updated."
+        )
+        return as_json(TagPut200.from_dict({"code": "200", "message": message}))

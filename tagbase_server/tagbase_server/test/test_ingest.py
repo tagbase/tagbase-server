@@ -1,16 +1,15 @@
-# coding: utf-8
-
 import unittest
+from typing import ClassVar
 from unittest import mock
 
 import psycopg2
 
-import tagbase_server.utils.io_utils as io_utils
 import tagbase_server.utils.processing_utils as pu
+from tagbase_server.utils import io_utils
 
 
 class TestIngest(unittest.TestCase):
-    SAMPLE_METADATA_LINES = [
+    SAMPLE_METADATA_LINES: ClassVar[list[str]] = [
         "// global attributes:",
         "// etag device attributes:",
         ':instrument_name = "159903_2012_117464"',
@@ -38,10 +37,10 @@ class TestIngest(unittest.TestCase):
         ]
         (
             instrument_name,
-            serial_number,
+            _serial_number,
             ptt,
-            platform,
-            referenced_track_included,
+            _platform,
+            _referenced_track_included,
             content,
             metadata_content,
             number_global_attributes_lines,

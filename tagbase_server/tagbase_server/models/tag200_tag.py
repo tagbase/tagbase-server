@@ -1,9 +1,4 @@
-# coding: utf-8
-
-from __future__ import absolute_import
-
-from datetime import date, datetime  # noqa: F401
-from typing import Dict, List  # noqa: F401
+from datetime import date, datetime
 
 from tagbase_server import util
 from tagbase_server.models.base_model_ import Model
@@ -22,7 +17,7 @@ class Tag200Tag(Model):
         submission_id=None,
         tag_id=None,
         version=None,
-    ):  # noqa: E501
+    ):
         """Tag200Tag - a model defined in OpenAPI
 
         :param date_time: The date_time of this Tag200Tag.  # noqa: E501

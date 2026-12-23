@@ -1,5 +1,3 @@
-# coding: utf-8
-
 import pytest
 
 from tagbase_server.encoder import ModelJSONEncoder, create_jsonifier
@@ -21,7 +19,7 @@ def test_tag200_summary_round_trip():
 
     cloned = Tag200Summary.from_dict({"tag_id": 8, "filename": "other.etuff"})
     assert cloned == summary
-    assert not (cloned != summary)
+    assert (cloned != summary) is False
 
 
 def test_tag200_collection_round_trip_and_validation():

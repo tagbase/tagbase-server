@@ -33,7 +33,7 @@ def tag_record(record: logging.LogRecord) -> logging.LogRecord:
     record.job_id = job_id
     try:
         message = record.getMessage()
-    except Exception:
+    except Exception:  # noqa: BLE001
         # A bad format string must not fail the ingest that logged it.
         message = f"{record.msg} {record.args!r}"
     token = f"job_id={job_id}"

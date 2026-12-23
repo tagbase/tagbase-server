@@ -1,5 +1,3 @@
-# coding: utf-8
-
 from connexion.jsonifier import JSONEncoder as ConnexionJSONEncoder
 from connexion.jsonifier import Jsonifier
 

@@ -1,5 +1,3 @@
-# coding: utf-8
-
 """Cancelling ingest jobs against Postgres, including the queue continuing."""
 
 import threading
@@ -7,7 +5,7 @@ import time
 import uuid
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import psycopg2
@@ -60,7 +58,7 @@ def _delete(client, job_id):
 
 def _count(db_conn, table):
     with db_conn.cursor() as cur:
-        cur.execute(f"SELECT count(*) FROM {table}")  # noqa: S608
+        cur.execute(f"SELECT count(*) FROM {table}")
         return cur.fetchone()[0]
 
 
@@ -214,7 +212,7 @@ def _large_etuff(timestamps):
     header = [
         line for line in _etuff(200005).splitlines() if line.startswith(("//", ":"))
     ]
-    start = datetime(2013, 1, 1)
+    start = datetime(2013, 1, 1, tzinfo=UTC)
     names = ("depth", "temperature", "light", "internal temperature", "datetime")
     rows = []
     for offset in range(timestamps):

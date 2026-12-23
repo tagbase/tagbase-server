@@ -1,5 +1,3 @@
-# coding: utf-8
-
 """Compose smoke: drop eTUFF into staging_data and observe tag via nginx API."""
 
 import os
@@ -33,7 +31,7 @@ def _stack_ready():
         with httpx.Client(verify=False, timeout=2.0) as client:
             r = client.get(_base() + f"{API_PREFIX}/tags", auth=_auth())
         return r.status_code == 200
-    except Exception:
+    except httpx.HTTPError:
         return False
 
 

@@ -1,5 +1,3 @@
-# coding: utf-8
-
 """Swagger UI must document the spec this server actually serves.
 
 The UI used to load ``raw.githubusercontent.com/.../openapi.yaml``, which could

@@ -1,5 +1,3 @@
-# coding: utf-8
-
 """Cancelling ingest jobs (no Postgres).
 
 The database side is covered in test/integration/test_ingest_cancel_db.py.
@@ -7,7 +5,7 @@ The database side is covered in test/integration/test_ingest_cancel_db.py.
 
 import threading
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from unittest.mock import MagicMock, patch
 
 import psycopg2
@@ -34,7 +32,7 @@ from tagbase_server.test.helpers import API_PREFIX
 from tagbase_server.utils import processing_utils as pu
 
 JOB_ID = "33333333-3333-3333-3333-333333333333"
-NOW = datetime(2026, 12, 1, 12, 0, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 1, 12, 0, 0, tzinfo=UTC)
 _PU = "tagbase_server.utils.processing_utils"
 
 
@@ -264,9 +262,11 @@ def test_the_watcher_survives_errors_and_keeps_cancelling():
             raise answer
         return answer
 
-    with watch_for_cancel(JOB_ID, _is_requested, interval=0.01) as token:
-        with cancellable(conn):
-            assert cancelled_twice.wait(2)
+    with (
+        watch_for_cancel(JOB_ID, _is_requested, interval=0.01) as token,
+        cancellable(conn),
+    ):
+        assert cancelled_twice.wait(2)
 
     assert token.cancelled
     assert not [t for t in threading.enumerate() if t.name == "ingest-cancel-watcher"]
@@ -380,11 +380,10 @@ def _cur_cancelled_at_call(token):
 
 def test_a_cancelled_procedure_raises_job_cancelled():
     conn = MagicMock(notices=[])
-    with _watched() as token:
-        with pytest.raises(JobCancelled):
-            pu._migrate_proc_observations(
-                _cur_cancelled_at_call(token), conn, MagicMock(), 7, False
-            )
+    with _watched() as token, pytest.raises(JobCancelled):
+        pu._migrate_proc_observations(
+            _cur_cancelled_at_call(token), conn, MagicMock(), 7, False
+        )
 
     conn.rollback.assert_called_once()
 
@@ -426,13 +425,12 @@ def _process_with(**patches):
 
 
 def test_a_cancel_swallowed_by_a_metadata_update_still_cancels():
-    with _watched() as token:
-        with pytest.raises(JobCancelled):
-            _process_with(
-                update_submission_metadata=MagicMock(
-                    side_effect=lambda *_args: token.cancel()
-                )
+    with _watched() as token, pytest.raises(JobCancelled):
+        _process_with(
+            update_submission_metadata=MagicMock(
+                side_effect=lambda *_args: token.cancel()
             )
+        )
 
 
 def test_a_cancelled_query_in_persist_raises_job_cancelled():
