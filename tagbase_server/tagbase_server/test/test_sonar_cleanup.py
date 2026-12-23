@@ -51,6 +51,18 @@ def test_configure_cors_applies_allowlist(monkeypatch):
     assert calls[0][1]["resources"]["/*"]["origins"] == ["https://a.example"]
 
 
+def test_staging_dir_uses_env_and_creates_it(tmp_path, monkeypatch):
+    target = tmp_path / "staging"
+    monkeypatch.setenv("TAGBASE_STAGING_DIR", str(target))
+    assert io_utils._staging_dir() == str(target)
+    assert target.is_dir()
+
+
+def test_staging_dir_defaults_to_tempdir(monkeypatch):
+    monkeypatch.delenv("TAGBASE_STAGING_DIR", raising=False)
+    assert io_utils._staging_dir() == tempfile.gettempdir()
+
+
 def test_io_utils_uses_tempfile_dir_not_literal_tmp():
     assert io_utils.TEMP_DIR == tempfile.gettempdir()
     source = open(io_utils.__file__, encoding="utf-8").read()

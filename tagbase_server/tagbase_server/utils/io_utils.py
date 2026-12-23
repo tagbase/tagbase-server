@@ -7,7 +7,17 @@ from urllib.request import urlopen
 
 logger = logging.getLogger(__name__)
 
-TEMP_DIR = tempfile.gettempdir()
+
+def _staging_dir() -> str:
+    """Where staged uploads live. TAGBASE_STAGING_DIR points it at a volume that survives container recreation."""
+    configured = os.environ.get("TAGBASE_STAGING_DIR", "").strip()
+    if not configured:
+        return tempfile.gettempdir()
+    os.makedirs(configured, exist_ok=True)
+    return configured
+
+
+TEMP_DIR = _staging_dir()
 _URL_SCHEME_PREFIX = re.compile(r"(?:file|ftp|https?)://[^/]*")
 
 

@@ -264,6 +264,8 @@ services:
       - OTEL_SDK_DISABLED=${OTEL_SDK_DISABLED:-false}
       - OTEL_EXPORTER_OTLP_ENDPOINT=${OTEL_EXPORTER_OTLP_ENDPOINT:-http://alloy:4317}
       - OTEL_SERVICE_NAME=${OTEL_SERVICE_NAME:-tagbase_server}
+      # Staged uploads live on a named volume so queued jobs survive docker compose down/up.
+      - TAGBASE_STAGING_DIR=/var/lib/tagbase/staging
     expose:
       - 5433
     hostname: tagbase_server
@@ -273,6 +275,7 @@ services:
     restart: unless-stopped
     volumes:
       - tagbase-logs:/usr/src/app/logs
+      - ingest-staging:/var/lib/tagbase/staging
 
   alloy:
     image: ghcr.io/tagbase/tagbase-alloy:${TAGBASE_VERSION:-latest}
@@ -391,6 +394,7 @@ volumes:
   staging-data:
   fswatch-state:
   dbbackups:
+  ingest-staging:
   tagbase-logs:
 
 configs:

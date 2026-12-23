@@ -12,17 +12,22 @@ from tagbase_server.ingest_jobs import (
     STAGE_READING,
     claim_next_job,
     finish_job,
+    orphan_hours,
     recover_stale_jobs,
+    referenced_source_paths,
     set_progress,
     set_stage,
+    sweep_orphans,
 )
 from tagbase_server.ingest_log import current_job_id, install_job_tagging
+from tagbase_server.utils.io_utils import TEMP_DIR
 from tagbase_server.utils.processing_utils import process_etuff_file
 
 logger = logging.getLogger(__name__)
 install_job_tagging()
 
 _POLL_SECONDS = 3
+_SWEEP_SECONDS = 3600
 
 
 def run_job(job: dict) -> dict[str, Any]:
@@ -146,6 +151,22 @@ def process_next() -> bool:
     return True
 
 
+def sweep_staging() -> None:
+    """Remove orphaned staged files. Call only when this process is not running a job.
+
+    If the database cannot be read, skip the sweep: the referenced set is
+    what keeps queued uploads alive.
+    """
+    try:
+        referenced = referenced_source_paths()
+    except Exception:
+        logger.exception("Skipping staging sweep: could not read referenced jobs")
+        return
+    removed = sweep_orphans(TEMP_DIR, referenced, orphan_hours())
+    if removed:
+        logger.info("ingest.sweep removed=%s", len(removed))
+
+
 def process_available() -> int:
     """Run every job that is already queued. Used by tests in this process."""
     recover_stale_jobs()
@@ -164,8 +185,14 @@ def main() -> None:
     setup_telemetry(flask_app=None)
     logger.info("Ingest worker starting")
     recover_stale_jobs()
+    sweep_staging()
+    next_sweep = time.monotonic() + _SWEEP_SECONDS
     while True:
         if not process_next():
+            # process_next returned False, so no job is running in this process.
+            if time.monotonic() >= next_sweep:
+                sweep_staging()
+                next_sweep = time.monotonic() + _SWEEP_SECONDS
             time.sleep(_POLL_SECONDS)
 
 
