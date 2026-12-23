@@ -7,3 +7,10 @@ rules:
   ibm-error-response-schemas: off
   # Errors are application/problem+json, not application/json.
   ibm-error-content-type-is-json: off
+overrides:
+  # Cancelling a queued ingest job finishes at once (200); a running job is only
+  # asked to stop (202). The braces in the path must stay percent-encoded.
+  - files:
+      - "**/openapi.yaml#/paths/~1ingest~1jobs~1%7Bjob_id%7D/delete/responses"
+    rules:
+      ibm-response-status-codes: off

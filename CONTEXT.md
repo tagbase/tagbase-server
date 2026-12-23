@@ -28,6 +28,10 @@ _Avoid_: upload job, task
 One eTUFF file inside an ingest job. A single-file job has one member; an archive has one per eTUFF file it contains.
 _Avoid_: entry, part
 
+**Cancel** (an ingest job):
+Stop a queued or running ingest job. The member being loaded is rolled back; members already loaded keep their Submissions.
+_Avoid_: delete, undo, rollback (of the whole job), abort (which stops a browser upload before a job exists)
+
 **Job log line**:
 A worker log line tagged with `job_id=<uuid>`, shown on demand in a Grafana panel for that job. It is telemetry, not a domain observation. The job API does not read it; job status comes from the `ingest_job` row.
 _Avoid_: event, observation

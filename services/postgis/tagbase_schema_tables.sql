@@ -1476,7 +1476,7 @@ $BODY$;
 CREATE TABLE ingest_job (
     id uuid PRIMARY KEY,
     status text NOT NULL
-        CHECK (status IN ('queued', 'running', 'succeeded', 'failed')),
+        CHECK (status IN ('queued', 'running', 'succeeded', 'failed', 'cancelled')),
     source_path text NOT NULL,
     filename text,
     version text,
@@ -1487,6 +1487,7 @@ CREATE TABLE ingest_job (
     stage text,
     current_member text,
     summary jsonb,
+    cancel_requested_at timestamptz,
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now()
 );

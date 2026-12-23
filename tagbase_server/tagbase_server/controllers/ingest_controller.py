@@ -16,7 +16,12 @@ from tagbase_server.archives import (
     materialize,
     preflight,
 )
-from tagbase_server.ingest_jobs import IngestJobError, enqueue_job, fetch_job
+from tagbase_server.ingest_jobs import (
+    IngestJobError,
+    enqueue_job,
+    fetch_job,
+    request_cancel,
+)
 from tagbase_server.models.ingest200 import Ingest200  # noqa: E501
 from tagbase_server.problem import (
     TYPE_HTTP,
@@ -277,10 +282,37 @@ def get_ingest_job(job_id):  # noqa: E501
         logger.exception("Failed to read ingest job %s", job_id)
         raise
     if job is None:
-        raise TagbaseClientError(
-            f"Ingest job '{job_id}' was not found.",
-            title="Not Found",
-            type_=TYPE_HTTP,
-            status=404,
-        )
+        raise _job_not_found(job_id)
     return as_json(job)
+
+
+def _job_not_found(job_id) -> TagbaseClientError:
+    return TagbaseClientError(
+        f"Ingest job '{job_id}' was not found.",
+        title="Not Found",
+        type_=TYPE_HTTP,
+        status=404,
+    )
+
+
+def delete_ingest_job(job_id):  # noqa: E501
+    """Cancel one ingest job.
+
+    A queued job is cancelled here. A running job is stopped by the ingest
+    worker, so it is returned with 202 while it is still running.
+    """
+    try:
+        job = request_cancel(job_id)
+    except IngestJobError:
+        logger.exception("Failed to cancel ingest job %s", job_id)
+        raise
+    if job is None:
+        raise _job_not_found(job_id)
+    if job["status"] in ("succeeded", "failed"):
+        raise TagbaseClientError(
+            f"Ingest job '{job_id}' already {job['status']} and cannot be cancelled.",
+            title="Conflict",
+            type_=TYPE_HTTP,
+            status=409,
+        )
+    return as_json(job, 202 if job["status"] == "running" else 200)

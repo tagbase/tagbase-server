@@ -181,6 +181,35 @@ paths:
       tags:
         - ingest
       x-openapi-router-controller: tagbase_server.controllers.ingest_controller
+    delete:
+      description: >
+        Cancel one ingest job. A queued job is cancelled at once. A running job
+        is returned with 202 and keeps status running until the ingest worker
+        stops it. Archive members that were already loaded are kept.
+      operationId: delete_ingest_job
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IngestJob"
+          description: The job is cancelled.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IngestJob"
+          description: The cancel request was recorded for a running job.
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
+      summary: Cancel one ingest job
+      tags:
+        - ingest
+      x-openapi-router-controller: tagbase_server.controllers.ingest_controller
   /tags:
     delete:
       description: Delete all tags
@@ -286,6 +315,12 @@ components:
             $ref: "#/components/schemas/Problem"
     NotFound:
       description: The requested resource does not exist.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    Conflict:
+      description: The request conflicts with the current state of the resource.
       content:
         application/problem+json:
           schema:
@@ -566,11 +601,11 @@ components:
           pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
           example: 4bf92f35-77b3-4da6-a3ce-929d0e0e4736
         status:
-          description: queued, running, succeeded, or failed
+          description: queued, running, succeeded, failed, or cancelled
           type: string
           minLength: 6
           maxLength: 9
-          pattern: ^(queued|running|succeeded|failed)$
+          pattern: ^(queued|running|succeeded|failed|cancelled)$
           example: succeeded
         error:
           description: Present when the job failed
@@ -610,6 +645,12 @@ components:
           pattern: ^(?!\s*$).+$
         summary:
           $ref: "#/components/schemas/IngestTotals"
+        cancel_requested_at:
+          description: Present once a cancel of a running job was requested, UTC to the millisecond
+          type: string
+          format: date-time
+          minLength: 20
+          maxLength: 64
         created_at:
           description: When the job was accepted, UTC to the millisecond
           type: string

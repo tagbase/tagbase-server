@@ -8,9 +8,16 @@ import time
 from typing import Any
 
 from tagbase_server.archives import PreparedIngest, materialize
+from tagbase_server.ingest_cancel import (
+    JobCancelled,
+    check_cancelled,
+    watch_for_cancel,
+)
 from tagbase_server.ingest_jobs import (
     STAGE_READING,
+    cancel_requested,
     claim_next_job,
+    delete_staged_upload,
     finish_job,
     recover_stale_jobs,
     set_progress,
@@ -28,7 +35,8 @@ _POLL_SECONDS = 3
 def run_job(job: dict) -> dict[str, Any]:
     """Ingest every member and return the job summary.
 
-    The first error fails the job and stops the queue.
+    The first error fails the job and stops the queue. A cancel raises
+    JobCancelled with the totals of the members already loaded.
     """
     job_id = str(job["id"])
     token = current_job_id.set(job_id)
@@ -90,16 +98,23 @@ def _run_job(job: dict, job_id: str) -> dict[str, Any]:
                 len(members),
                 name,
             )
-        set_stage(job_id, STAGE_READING, member=name)
         stats: dict = {}
-        process_etuff_file(
-            member,
-            version=job.get("version"),
-            notes=job.get("notes"),
-            count_request=False,
-            submission_name=name,
-            stats=stats,
-        )
+        try:
+            check_cancelled()
+            set_stage(job_id, STAGE_READING, member=name)
+            process_etuff_file(
+                member,
+                version=job.get("version"),
+                notes=job.get("notes"),
+                count_request=False,
+                submission_name=name,
+                stats=stats,
+            )
+        except JobCancelled as exc:
+            exc.summary = summary_stats(
+                len(members), outcomes, time.perf_counter() - started
+            )
+            raise
         outcomes.append(stats)
         set_progress(job_id, files_total=len(members), files_done=done)
     summary = summary_stats(len(members), outcomes, time.perf_counter() - started)
@@ -117,13 +132,8 @@ def _discard_job_files(job: dict) -> None:
                 "Failed to delete extracted workspace for job %s", job.get("id")
             )
     source = job.get("source_path")
-    if not source:
-        return
-    try:
-        if os.path.isfile(source):
-            os.remove(source)
-    except OSError:
-        logger.exception("Failed to delete staged upload %s", source)
+    if source:
+        delete_staged_upload(source)
 
 
 def process_next() -> bool:
@@ -134,7 +144,11 @@ def process_next() -> bool:
     job_id = str(job["id"])
     token = current_job_id.set(job_id)
     try:
-        summary = run_job(job)
+        with watch_for_cancel(job_id, cancel_requested):
+            summary = run_job(job)
+    except JobCancelled as exc:
+        logger.info("Ingest job %s cancelled", job_id)
+        finish_job(job_id, status="cancelled", error=None, summary=exc.summary)
     except Exception as exc:
         logger.exception("Ingest job %s failed", job_id)
         finish_job(job_id, status="failed", error=str(exc))
