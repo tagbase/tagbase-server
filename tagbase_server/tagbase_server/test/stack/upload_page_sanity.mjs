@@ -1,7 +1,7 @@
 // Browser checks for the upload page against a running https://localhost stack.
 // Driven by test_upload_page_sanity.py, which starts headless Chrome with a
-// DevTools port and passes that port as argv[2]. Ingest POST and GET are
-// answered here, so the check never writes a submission; any other write is
+// DevTools port and passes that port as argv[2]. Ingest POST, GET and DELETE
+// are answered here, so the check never writes a submission; any other write is
 // refused.
 //
 // Env: UPLOAD_SANITY_URL, UPLOAD_SANITY_USER, UPLOAD_SANITY_PASS.
@@ -17,6 +17,9 @@ const FLAKY_ID = "00000000-0000-4000-8000-0000000000fe";
 const SUMMARY_ID = "00000000-0000-4000-8000-0000000000fd";
 const QUEUED_ID = "00000000-0000-4000-8000-0000000000fc";
 const TIMEOUT_ID = "00000000-0000-4000-8000-0000000000fb";
+const CANCEL_ID = "00000000-0000-4000-8000-0000000000fa";
+const CANCEL_QUEUED_ID = "00000000-0000-4000-8000-0000000000f9";
+const CANCEL_LATE_ID = "00000000-0000-4000-8000-0000000000f8";
 const READ_ONLY_POSTS = [
   "/grafana/ofrep/v1/evaluate/flags",
   "/grafana/api/ds/query",
@@ -30,6 +33,15 @@ let jobPhase = "running";
 let missingMode = "show";
 let flakyMode = "ok";
 let queueAhead = 2;
+// What each cancellable job reports next; DELETE moves it on.
+const cancelPhase = new Map([
+  [CANCEL_ID, "running"],
+  [CANCEL_QUEUED_ID, "queued"],
+  [CANCEL_LATE_ID, "running"],
+]);
+const deletes = [];
+const dialogs = [];
+let acceptDialog = false;
 let postsInFlight = 0;
 let postsOverlapped = false;
 const posts = [];
@@ -86,6 +98,15 @@ class Cdp {
         if (message.error)
           waiter.reject(new Error(JSON.stringify(message.error)));
         else waiter.resolve(message.result);
+        return;
+      }
+      if (message.method === "Page.javascriptDialogOpening") {
+        dialogs.push(message.params.message);
+        this.send("Page.handleJavaScriptDialog", {
+          accept: acceptDialog,
+        }).catch((error) => {
+          fatal = error;
+        });
         return;
       }
       if (message.method === "Fetch.requestPaused") {
@@ -153,6 +174,7 @@ const PHRASES = {
   204: "No Content",
   404: "Not Found",
   405: "Method Not Allowed",
+  409: "Conflict",
   500: "Internal Server Error",
 };
 
@@ -256,6 +278,13 @@ async function onPaused(message) {
     }
     return;
   }
+  if (method === "DELETE" && oneJob) {
+    const id = decodeURIComponent(parsed.pathname.split("/").pop());
+    if (cancelPhase.has(id)) {
+      await answerCancel(requestId, id);
+      return;
+    }
+  }
   strayWrites.push(`${method} ${url}`);
   await fulfill(requestId, 405, { error: "unexpected ingest request" });
 }
@@ -312,7 +341,61 @@ function summaryBody() {
   };
 }
 
+function cancelBody(phase) {
+  if (phase === "queued") {
+    return { status: "queued", files_done: 0, created_at: isoAgo(2) };
+  }
+  if (phase === "succeeded") return succeededBody();
+  if (phase === "requested") {
+    return { ...runningBody(), cancel_requested_at: isoAgo(0) };
+  }
+  if (phase === "cancelled") {
+    return {
+      ...runningBody(),
+      status: "cancelled",
+      stage: undefined,
+      current_member: undefined,
+      summary: {
+        files: 3,
+        loaded: 1,
+        metadata_only: 0,
+        duplicates: 0,
+        skipped_lines: 0,
+        seconds: 4.5,
+      },
+    };
+  }
+  return runningBody();
+}
+
+// Running: 202 and a pending request. Queued: cancelled at once. The late job
+// finished before the request arrived: 409.
+async function answerCancel(requestId, id) {
+  deletes.push(id);
+  if (id === CANCEL_LATE_ID) {
+    cancelPhase.set(id, "succeeded");
+    await fulfill(
+      requestId,
+      409,
+      { title: "Conflict", status: 409, detail: "already succeeded" },
+      "application/problem+json",
+    );
+    return;
+  }
+  const running = id === CANCEL_ID;
+  cancelPhase.set(id, running ? "requested" : "cancelled");
+  await fulfill(
+    requestId,
+    running ? 202 : 200,
+    cancelBody(cancelPhase.get(id)),
+  );
+}
+
 async function answerJob(requestId, id) {
+  if (cancelPhase.has(id)) {
+    await fulfill(requestId, 200, cancelBody(cancelPhase.get(id)));
+    return;
+  }
   // Never answered: the page's own timeout must report it.
   if (id === TIMEOUT_ID) return;
   if (id === MISSING_ID) {
@@ -440,6 +523,8 @@ function cardState(id) {
       frameSrc: frame ? frame.getAttribute("src") : null,
       openHref: panel.querySelector(".job-log-open").getAttribute("href"),
       technicalButtons: card.querySelectorAll(".job-log-mode").length,
+      cancelHidden: card.querySelector(".job-cancel").hidden,
+      cancelDisabled: card.querySelector(".job-cancel").disabled,
     };
   })()`;
 }
@@ -486,6 +571,102 @@ async function clickSelector(selector) {
     clickCount: 1,
   });
   return { ok: true };
+}
+
+async function showJob(id, filename) {
+  await evaluate(
+    `(async () => {
+      ${setJobs([{ id, filename, acceptedAt: Date.now() }])};
+      await pollOnce();
+      await pollOnce();
+      return true;
+    })()`,
+    true,
+  );
+  return evaluate(cardState(id));
+}
+
+async function clickCancel(id) {
+  return clickSelector(`[data-job-id="${id}"] .job-cancel`);
+}
+
+async function waitForStage(id, stage) {
+  try {
+    await waitUntil(
+      `(() => {
+        const card = document.querySelector('[data-job-id="${id}"]');
+        return card?.querySelector(".job-stage").textContent === ${JSON.stringify(stage)} || null;
+      })()`,
+      10000,
+      `stage ${stage}`,
+    );
+  } catch {
+    // The report that follows prints the card as it is.
+  }
+  return evaluate(cardState(id));
+}
+
+async function checkCancel() {
+  const before = await showJob(CANCEL_ID, "big.zip");
+  acceptDialog = false;
+  const dismissClick = await clickCancel(CANCEL_ID);
+  await sleep(500);
+  const dismissed = await evaluate(cardState(CANCEL_ID));
+  report(
+    before?.cancelHidden === false &&
+      dismissClick.ok &&
+      dialogs[0] === "Cancel big.zip? Files already loaded are kept." &&
+      deletes.length === 0 &&
+      dismissed?.stage === "Writing measurements",
+    "cancelling a running job asks first; declining changes nothing",
+    `click=${JSON.stringify(dismissClick)} dialogs=${JSON.stringify(dialogs)} deletes=${deletes.length}`,
+  );
+
+  acceptDialog = true;
+  await clickCancel(CANCEL_ID);
+  const pending = await waitForStage(CANCEL_ID, "Cancelling");
+  report(
+    deletes.length === 1 &&
+      pending?.stage === "Cancelling" &&
+      pending.cancelDisabled === true,
+    "a confirmed cancel shows Cancelling and cannot be sent twice",
+    `deletes=${deletes.length} card=${JSON.stringify(pending)}`,
+  );
+
+  cancelPhase.set(CANCEL_ID, "cancelled");
+  await evaluate(`(async () => { await pollOnce(); return true; })()`, true);
+  const done = await waitForStage(CANCEL_ID, "Cancelled");
+  report(
+    done?.stage === "Cancelled" &&
+      done.cancelHidden === true &&
+      done.errorHidden === true &&
+      done.summary === "3 files: 1 loaded, 5s",
+    "a cancelled job shows Cancelled, what was loaded, and no button",
+    JSON.stringify(done),
+  );
+
+  const asked = dialogs.length;
+  await showJob(CANCEL_QUEUED_ID, "later.txt");
+  await clickCancel(CANCEL_QUEUED_ID);
+  const queued = await waitForStage(CANCEL_QUEUED_ID, "Cancelled");
+  report(
+    dialogs.length === asked &&
+      deletes.at(-1) === CANCEL_QUEUED_ID &&
+      queued?.stage === "Cancelled",
+    "a queued job is cancelled without a confirmation",
+    `dialogs=${dialogs.length - asked} card=${JSON.stringify(queued)}`,
+  );
+
+  await showJob(CANCEL_LATE_ID, "quick.txt");
+  await clickCancel(CANCEL_LATE_ID);
+  const late = await waitForStage(CANCEL_LATE_ID, "Successful");
+  report(
+    deletes.at(-1) === CANCEL_LATE_ID &&
+      late?.stage === "Successful" &&
+      late.errorHidden === true,
+    "a cancel that arrives too late shows the finished job",
+    JSON.stringify(late),
+  );
 }
 
 async function main() {
@@ -873,6 +1054,8 @@ async function main() {
     "duplicates show as skipped with a summary and a skipped-lines warning",
     JSON.stringify(readable),
   );
+
+  await checkCancel();
 
   await evaluate(
     `(async () => {

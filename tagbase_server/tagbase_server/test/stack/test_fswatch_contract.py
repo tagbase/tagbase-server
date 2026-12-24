@@ -359,9 +359,12 @@ def test_fswatch_keeps_submitting_while_a_job_is_running(mock_ingest_server):
         shutil.rmtree(work, ignore_errors=True)
 
 
-def test_fswatch_reconciles_pending_across_restart(mock_ingest_server):
+@pytest.mark.parametrize("status", ["succeeded", "cancelled"])
+def test_fswatch_reconciles_pending_across_restart(mock_ingest_server, status):
+    """A cancelled job is done: the unchanged file is not submitted again."""
     ingest_base, handler = mock_ingest_server
-    work = _workspace_tmpdir("restart")
+    handler.job_status = status
+    work = _workspace_tmpdir(f"restart-{status}")
     staging = work / "staging_data"
     staging.mkdir()
     target = staging / "already.txt"
@@ -384,6 +387,8 @@ def test_fswatch_reconciles_pending_across_restart(mock_ingest_server):
             time.sleep(0.25)
         else:
             pytest.fail(f"pending job was not reconciled. log:\n{_read_log(log_path)}")
+        # Give the watcher time to see the file again before checking.
+        time.sleep(1.5)
         assert handler.requests == []
         assert "already.txt" not in pending.read_text(encoding="utf-8")
     finally:

@@ -145,7 +145,9 @@ function fallbackSummary(body) {
 }
 
 function finishedStatus(status) {
-  return status === "succeeded" || status === "failed";
+  return (
+    status === "succeeded" || status === "failed" || status === "cancelled"
+  );
 }
 
 // A succeeded job where every member was a duplicate loaded nothing.
@@ -168,7 +170,9 @@ function labelFor(body) {
     return allDuplicates(summaryFrom(body)) ? SKIPPED_LABEL : "Successful";
   }
   if (body.status === "failed") return "Failed";
+  if (body.status === "cancelled") return "Cancelled";
   if (body.status === "queued") return queueLabel(body);
+  if (body.cancel_requested_at) return "Cancelling";
   return body.stage || "Starting";
 }
 
@@ -261,7 +265,14 @@ function jobCard(job) {
   const refreshNote = document.createElement("span");
   refreshNote.className = "job-log-refresh small text-body-secondary";
   refreshNote.textContent = "Refreshes every 15 seconds";
-  logActions.append(logButton, refreshNote);
+  const cancelButton = document.createElement("button");
+  cancelButton.type = "button";
+  cancelButton.className =
+    "job-cancel btn btn-sm btn-outline-secondary ms-auto";
+  cancelButton.textContent = "Cancel";
+  cancelButton.setAttribute("aria-label", `Cancel ${job.filename}`);
+  cancelButton.addEventListener("click", () => cancelJob(job.id));
+  logActions.append(logButton, refreshNote, cancelButton);
   const openLink = document.createElement("a");
   openLink.className = "job-log-open small";
   openLink.target = "_blank";
@@ -396,6 +407,9 @@ function syncError(card, job, body) {
   if (body.status === "failed" && body.error) {
     error.hidden = false;
     error.textContent = body.error;
+  } else if (job.cancelError && !finishedStatus(body.status)) {
+    error.hidden = false;
+    error.textContent = `Cancel failed: ${job.cancelError}`;
   } else if (job.pollError) {
     error.hidden = false;
     error.textContent = `Status check failed: ${job.pollError}`;
@@ -410,12 +424,19 @@ function syncJob(job) {
   const body = job.body || {};
   const succeeded = body.status === "succeeded";
   const failed = body.status === "failed";
+  const cancelled = body.status === "cancelled";
   const finished = finishedStatus(body.status);
   const running = body.status === "queued" || body.status === "running";
   const pulse = card.querySelector(".job-pulse");
   pulse.hidden = !running && !finished;
   pulse.classList.toggle("is-done", succeeded);
   pulse.classList.toggle("is-failed", failed);
+  pulse.classList.toggle("is-cancelled", cancelled);
+  const cancelButton = card.querySelector(".job-cancel");
+  cancelButton.hidden = !running;
+  cancelButton.disabled = Boolean(
+    job.cancelPending || body.cancel_requested_at,
+  );
   const stageEl = card.querySelector(".job-stage");
   const label = labelFor(body);
   const skipped = succeeded && label === SKIPPED_LABEL;
@@ -423,6 +444,7 @@ function syncJob(job) {
   stageEl.classList.toggle("is-done", succeeded && !skipped);
   stageEl.classList.toggle("is-skipped", skipped);
   stageEl.classList.toggle("is-failed", failed);
+  stageEl.classList.toggle("is-cancelled", cancelled);
   syncCount(card, body);
   card.querySelector(".job-elapsed").textContent = formatDuration(
     uploadSeconds(job),
@@ -563,6 +585,52 @@ function ensurePolling() {
     if (loadJobs().length) schedulePoll();
     else stopTimers();
   });
+}
+
+function patchJob(id, changes) {
+  const current = snapshots.get(id);
+  if (!current) return;
+  const next = { ...current, ...changes };
+  snapshots.set(id, next);
+  syncJob(next);
+}
+
+async function sendCancel(id) {
+  const response = await fetch(`/tagbase/api/v0/ingest/jobs/${id}`, {
+    method: "DELETE",
+    headers: { Accept: "application/json, application/problem+json" },
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  });
+  // 404 and 409 mean the job is gone or already finished. The poll that
+  // follows shows which.
+  if (response.ok || response.status === 404 || response.status === 409) return;
+  const body = await response.json().catch(() => null);
+  const detail = body && (body.detail || body.title);
+  throw new Error(detail || `HTTP ${response.status}`);
+}
+
+async function cancelJob(id) {
+  const current = snapshots.get(id);
+  if (!current) return;
+  if (
+    current.body?.status === "running" &&
+    !window.confirm(
+      `Cancel ${current.filename}? Files already loaded are kept.`,
+    )
+  ) {
+    return;
+  }
+  patchJob(id, { cancelPending: true, cancelError: "" });
+  let cancelError = "";
+  try {
+    await sendCancel(id);
+  } catch (error) {
+    cancelError = reasonText(error);
+  }
+  // A poll already in flight may have asked before the cancel arrived.
+  if (polling) await polling;
+  await pollOnce();
+  patchJob(id, { cancelPending: false, cancelError });
 }
 
 function responseId(response) {

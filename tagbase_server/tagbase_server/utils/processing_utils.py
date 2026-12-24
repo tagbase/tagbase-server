@@ -3,6 +3,7 @@ import logging
 import os
 import threading
 import time
+from contextlib import closing
 from datetime import UTC
 from datetime import datetime as dt
 from io import StringIO
@@ -12,6 +13,7 @@ import psycopg2.extras
 from opentelemetry import trace
 from tzlocal import get_localzone
 
+from tagbase_server.ingest_cancel import JobCancelled, cancellable, check_cancelled
 from tagbase_server.ingest_jobs import STAGE_WRITING, set_stage
 from tagbase_server.ingest_log import (
     current_job_id,
@@ -30,6 +32,8 @@ from tagbase_server.utils.io_utils import compute_file_sha256, make_hash_sha256
 logger = logging.getLogger(__name__)
 
 MIGRATION_STEP_PREFIX = "tagbase.step "
+# How many eTUFF lines are parsed between two looks for a cancel.
+CANCEL_CHECK_LINES = 10_000
 
 
 def _record_timing(timings, phase, started):
@@ -465,6 +469,8 @@ def _build_proc_observations(
     )
 
     for counter in range(num_lines_content):
+        if counter % CANCEL_CHECK_LINES == 0:
+            check_cancelled()
         line = file_content[counter]
         line_number = counter + 1
         tokens = line.split(",")
@@ -535,6 +541,7 @@ def _dataframe_to_buffer(proc_obs, len_proc_obs, timings=None):
     logger.debug("DF Info: %s", df.info)
     logger.debug("DF Memory Usage: %s", df.memory_usage(True))
 
+    check_cancelled()
     s_time = time.perf_counter()
     buffer = StringIO()
     df.to_csv(buffer, header=False, index=False)
@@ -573,6 +580,7 @@ def _migrate_proc_observations(
     try:
         cur.copy_from(buffer, "proc_observations", sep=",")
         _record_timing(timings, "copy", s_time)
+        check_cancelled()
         call_start = time.perf_counter()
         _clear_notices(conn)
         ref = bool(referencetrack_included)
@@ -608,6 +616,14 @@ def _migrate_proc_observations(
             stop_beat.set()
             if beater is not None:
                 beater.join(timeout=1)
+    except JobCancelled:
+        raise
+    except psycopg2.errors.QueryCanceled:
+        conn.rollback()
+        # Raises when the cancel was ours. A statement timeout falls through.
+        check_cancelled()
+        logger.exception("Error migrating proc_observations")
+        return False
     except (Exception, psycopg2.DatabaseError):
         logger.exception("Error migrating proc_observations")
         conn.rollback()
@@ -710,12 +726,19 @@ def process_etuff_file(
         except Exception:
             logger.exception("Error parsing etuff file: %s", submission_filename)
             _record("error", round(time.perf_counter() - start, 2))
+            conn.close()
             raise
 
-    with conn, conn.cursor() as cur, tracer.start_as_current_span(
-        "ingest.persist"
-    ) as persist_span:
+    # "with conn" commits or rolls back, then closing() closes the connection.
+    with (
+        closing(conn),
+        conn,
+        cancellable(conn),
+        conn.cursor() as cur,
+        tracer.start_as_current_span("ingest.persist") as persist_span,
+    ):
         try:
+            check_cancelled()
             if detect_duplicate_file(cur, entire_file_hash):
                 logger.info(
                     "Data file '%s' with SHA256 hash '%s' identified as exact duplicate. No ingestion performed.",
@@ -770,6 +793,9 @@ def process_etuff_file(
                     dataset_id,
                     metadata_hash,
                 )
+                # The metadata updates log and swallow their errors,
+                # so a cancelled one would otherwise look successful.
+                check_cancelled()
                 _record("metadata_only", round(time.perf_counter() - start, 2))
                 _outcome("metadata_only")
                 return 1
@@ -784,6 +810,7 @@ def process_etuff_file(
                 timings,
             )
             insert_metadata(cur, metadata, tag_id)
+            check_cancelled()
             buffer = _dataframe_to_buffer(proc_obs, len_proc_obs, timings)
             sub_elapsed = _migrate_proc_observations(
                 cur,
@@ -806,15 +833,14 @@ def process_etuff_file(
                 len_proc_obs,
                 sub_elapsed,
             )
-        except Exception:
+        except JobCancelled:
+            raise
+        except Exception as exc:
+            if isinstance(exc, psycopg2.errors.QueryCanceled):
+                check_cancelled()
             record_db_error("persist")
             _record("error", round(time.perf_counter() - start, 2))
             raise
-
-    conn.commit()
-
-    cur.close()
-    conn.close()
 
     finish = time.perf_counter()
     elapsed = round(finish - start, 2)

@@ -173,6 +173,10 @@ reconcile_pending() {
 		if [ "$status" = "succeeded" ]; then
 			record_done "$path" "$size"
 			echo "Ingest OK: ${path##*/}"
+		elif [ "$status" = "cancelled" ]; then
+			# Done, so the next event or restart does not submit it again.
+			record_done "$path" "$size"
+			echo "Job $job_id cancelled: ${path##*/}"
 		elif [ "$status" = "failed" ]; then
 			echo "Job $job_id failed: $(cat "$body_file")"
 			drop_pending "$path"

@@ -22,6 +22,7 @@ class IngestJob(Model):
         stage=None,
         current_member=None,
         summary=None,
+        cancel_requested_at=None,
         created_at=None,
         updated_at=None,
     ):
@@ -45,6 +46,8 @@ class IngestJob(Model):
         :type current_member: str
         :param summary: The summary of this IngestJob.  # noqa: E501
         :type summary: object
+        :param cancel_requested_at: The cancel_requested_at of this IngestJob.  # noqa: E501
+        :type cancel_requested_at: str
         :param created_at: The created_at of this IngestJob.  # noqa: E501
         :type created_at: str
         :param updated_at: The updated_at of this IngestJob.  # noqa: E501
@@ -60,6 +63,7 @@ class IngestJob(Model):
             "stage": str,
             "current_member": str,
             "summary": object,
+            "cancel_requested_at": str,
             "created_at": str,
             "updated_at": str,
         }
@@ -74,6 +78,7 @@ class IngestJob(Model):
             "stage": "stage",
             "current_member": "current_member",
             "summary": "summary",
+            "cancel_requested_at": "cancel_requested_at",
             "created_at": "created_at",
             "updated_at": "updated_at",
         }
@@ -87,6 +92,7 @@ class IngestJob(Model):
         self._stage = stage
         self._current_member = current_member
         self._summary = summary
+        self._cancel_requested_at = cancel_requested_at
         self._created_at = created_at
         self._updated_at = updated_at
 
@@ -145,7 +151,7 @@ class IngestJob(Model):
     def status(self) -> str:
         """Gets the status of this IngestJob.
 
-        queued, running, succeeded, or failed  # noqa: E501
+        queued, running, succeeded, failed, or cancelled  # noqa: E501
 
         :return: The status of this IngestJob.
         :rtype: str
@@ -156,12 +162,12 @@ class IngestJob(Model):
     def status(self, status: str):
         """Sets the status of this IngestJob.
 
-        queued, running, succeeded, or failed  # noqa: E501
+        queued, running, succeeded, failed, or cancelled  # noqa: E501
 
         :param status: The status of this IngestJob.
         :type status: str
         """
-        allowed_values = ["queued", "running", "succeeded", "failed"]
+        allowed_values = ["queued", "running", "succeeded", "failed", "cancelled"]
         if status not in allowed_values:
             raise ValueError(
                 f"Invalid value for `status` ({status}), must be one of {allowed_values}"
@@ -364,6 +370,28 @@ class IngestJob(Model):
         :type summary: object
         """
         self._summary = summary
+
+    @property
+    def cancel_requested_at(self) -> str:
+        """Gets the cancel_requested_at of this IngestJob.
+
+        Present once a cancel of a running job was requested  # noqa: E501
+
+        :return: The cancel_requested_at of this IngestJob.
+        :rtype: str
+        """
+        return self._cancel_requested_at
+
+    @cancel_requested_at.setter
+    def cancel_requested_at(self, cancel_requested_at: str):
+        """Sets the cancel_requested_at of this IngestJob.
+
+        Present once a cancel of a running job was requested  # noqa: E501
+
+        :param cancel_requested_at: The cancel_requested_at of this IngestJob.
+        :type cancel_requested_at: str
+        """
+        self._cancel_requested_at = cancel_requested_at
 
     @property
     def created_at(self) -> str:

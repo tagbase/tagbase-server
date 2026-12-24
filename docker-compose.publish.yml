@@ -218,7 +218,11 @@ services:
         ALTER TABLE public.ingest_job
           ADD COLUMN IF NOT EXISTS stage text,
           ADD COLUMN IF NOT EXISTS current_member text,
-          ADD COLUMN IF NOT EXISTS summary jsonb;
+          ADD COLUMN IF NOT EXISTS summary jsonb,
+          ADD COLUMN IF NOT EXISTS cancel_requested_at timestamptz,
+          DROP CONSTRAINT IF EXISTS ingest_job_status_check,
+          ADD CONSTRAINT ingest_job_status_check CHECK
+            (status IN ('queued', 'running', 'succeeded', 'failed', 'cancelled'));
         LOCK TABLE public.submission IN SHARE ROW EXCLUSIVE MODE;
         SELECT setval(
           pg_get_serial_sequence('public.submission', 'submission_id'),

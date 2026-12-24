@@ -120,6 +120,11 @@
   font-weight: 600;
 }
 
+.job-stage.is-cancelled {
+  color: var(--bs-secondary-color);
+  font-weight: 600;
+}
+
 .job-pulse {
   animation: job-pulse 1.2s ease-in-out infinite;
   background: var(--bs-primary);
@@ -130,13 +135,18 @@
 }
 
 .job-pulse.is-done,
-.job-pulse.is-failed {
+.job-pulse.is-failed,
+.job-pulse.is-cancelled {
   animation: none;
   opacity: 1;
 }
 
 .job-pulse.is-done {
   background: var(--bs-success);
+}
+
+.job-pulse.is-cancelled {
+  background: var(--bs-secondary-color);
 }
 
 .job-pulse.is-failed {

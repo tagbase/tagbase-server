@@ -33,7 +33,7 @@ def purge(connection, days):
         cursor.execute(
             """
             DELETE FROM ingest_job
-            WHERE status IN ('succeeded', 'failed')
+            WHERE status IN ('succeeded', 'failed', 'cancelled')
               AND updated_at < now() - (%s * interval '1 day')
             """,
             (days,),

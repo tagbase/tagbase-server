@@ -234,7 +234,7 @@ class Gateway:
             time.sleep(10)
             status, payload = self.request("GET", f"/ingest/jobs/{job_id}")
             job = json.loads(payload)
-            if job["status"] in ("succeeded", "failed"):
+            if job["status"] in ("succeeded", "failed", "cancelled"):
                 return job, upload_s, round(time.perf_counter() - started, 2)
 
 
