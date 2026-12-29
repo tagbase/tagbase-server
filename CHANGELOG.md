@@ -1,3 +1,10 @@
+# [0.20.0](https://github.com/tagbase/tagbase-server/compare/v0.19.1...v0.20.0) (2026-12-29)
+
+
+### Features
+
+* cancel queued and running ingest jobs ([#517](https://github.com/tagbase/tagbase-server/issues/517)) ([9c11325](https://github.com/tagbase/tagbase-server/commit/9c11325b8e711ca97cf99b98d241cd04b8c95aa6)), closes [#507](https://github.com/tagbase/tagbase-server/issues/507)
+
 ## [0.19.1](https://github.com/tagbase/tagbase-server/compare/v0.19.0...v0.19.1) (2026-12-04)
 
 
